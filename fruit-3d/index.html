@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Peel me 水果情话</title>
+<meta name="claude:search" content="Eight playable 3D fruits with love notes in English and Chinese. You peel a clementine, lychee, banana or peach, or open an avocado, strawberry, kiwi or watermelon, and each one hands over a fruit pun on a paper slip. Cute glossy 3D fruit with tiny smiling faces on a plain round plinth in a quiet, tone-on-tone studio setting. Also an interactive greeting card, peel card, pun card or 情话 card.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../lib/fonts.css">
+<style>
+:root{color-scheme:light;--bg:#e8bd9b;--ink:#43220f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overscroll-behavior:none}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;position:fixed;inset:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.4 Figtree,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;transition:background .5s,color .5s}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+header{position:fixed;inset:calc(max(16px,3vh) + env(safe-area-inset-top,0px)) 16px auto;text-align:center;pointer-events:none}
+h1{font:400 clamp(34px,6.8vmin,60px)/1.05 "Caveat Brush",Figtree,"PingFang SC","Microsoft YaHei",sans-serif;text-wrap:balance;margin:0 0 4px}
+#say{margin:0;min-height:38px;line-height:38px}
+.open #say{font-family:"Ma Shan Zheng","Kaiti SC",KaiTi,cursive;font-size:28px;letter-spacing:.06em}
+footer{position:fixed;inset:auto 10px max(14px,env(safe-area-inset-bottom,0px));display:flex;justify-content:center;gap:6px;pointer-events:none}
+#pick button{white-space:nowrap}
+footer>*{pointer-events:auto;background:linear-gradient(160deg,rgba(255,255,255,.46),rgba(255,255,255,.16) 45%,rgba(255,255,255,.3));-webkit-backdrop-filter:blur(14px) saturate(1.9) brightness(1.05);backdrop-filter:blur(14px) saturate(1.9) brightness(1.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.32),inset 1px 1.5px 1px rgba(255,255,255,.85),inset -1px -1.5px 1px rgba(255,255,255,.5),inset 0 -8px 14px rgba(255,255,255,.16),0 8px 26px rgba(40,20,10,.13);color:var(--ink);border-radius:36px;min-height:52px}
+#pick{display:flex;gap:2px;padding:4px}
+#pick button{min-height:44px;padding:6px 14px 5px;border-radius:32px;font-weight:700;font-size:14px;line-height:1.2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;transition:background .25s,color .25s}
+#pick svg{width:32px;height:32px;display:block;transition:transform .25s}
+#pick button:hover svg,#pick button[aria-pressed=true] svg{transform:scale(1.06)}
+#pick button[aria-pressed=true]{background:rgba(255,255,255,.58);box-shadow:inset 0 1px 1px rgba(255,255,255,.9),0 2px 8px rgba(40,20,10,.1)}
+footer>#go{padding:0 24px;font-weight:700;background:var(--ink);background:color-mix(in srgb,var(--ink) 80%,transparent);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 1px 1.5px 1px rgba(255,255,255,.45),inset -1px -1.5px 1px rgba(255,255,255,.22),0 8px 26px rgba(40,20,10,.16);color:#fff;transition:opacity .2s}
+@media (prefers-reduced-transparency:reduce){footer>*{background:rgba(255,255,255,.9)}footer>#go{background:var(--ink)}}
+footer>#go:hover{opacity:.86}
+@media (max-width:700px){#pick{display:grid;grid-template-columns:repeat(4,1fr);border-radius:30px}#pick button{padding:0;width:54px;min-height:46px}#pick span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}footer{align-items:center}footer>#go{padding:0 20px;font-size:16px;min-height:60px}}
+@media (orientation:landscape) and (max-height:499px){header{inset:0 auto 0 max(20px,env(safe-area-inset-left,0px));width:36%;display:flex;flex-direction:column;justify-content:center;text-align:left;padding-bottom:64px}#say{margin:0}footer{inset:auto auto 14px max(20px,env(safe-area-inset-left,0px));text-align:left;justify-content:flex-start;align-items:flex-end}header{padding-bottom:112px}#pick{display:grid;grid-template-columns:repeat(4,1fr);border-radius:28px}#pick svg{width:26px;height:26px}#pick button{padding:0;width:44px;min-height:44px}#pick span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}footer>#go{padding:0 16px}}
+</style>
+<header><h1 id="hi">Pull the ends</h1><p id="say" aria-live="polite">Washing the fruit</p></header>
+<canvas id="gl" role="img"></canvas>
+<footer><div id="pick" role="group" aria-label="Choose an object"></div><button id="go" type="button">Open</button></footer>
+
+<script src="../lib/three.min.js"></script>
+<script>
+{
+// ---- Edit the lines here. A link ending in #banana opens the banana first. ----
+const FROM = 'Winnie';
+const CARDS = [
+  { id: 'orange',  label: 'Orange',  bg: '#e8bd9b', ink: '#43220f', ask: 'Peel the clementine', how: 'Drag down to peel it',    en: 'Orange you glad we met?', zh: '橘对是你' },
+  { id: 'lychee',  label: 'Lychee',  bg: '#e3c5c4', ink: '#471a24', ask: 'Peel the lychee',     how: 'Drag down to peel it',    en: 'I lychee a lot',          zh: '没荔由不喜欢你' },
+  { id: 'banana',  label: 'Banana',  bg: '#ead8a4', ink: '#3f2f10', ask: 'Peel the banana',     how: 'Drag down to peel it',    en: 'I find you a-peel-ing',   zh: '余生蕉给你了' },
+  { id: 'avocado', label: 'Avocado', bg: '#c4ccae', ink: '#29351a', ask: 'Open the avocado',    how: 'Drag sideways to open it', en: 'Let\u2019s avo-cuddle', zh: '牛油果然喜欢你', side: 1 },
+  { id: 'berry',   label: 'Berry',   bg: '#e7b9b4', ink: '#4a1518', ask: 'Open the strawberry', how: 'Drag sideways to open it', en: 'I love you berry much', zh: '莓你不行', side: 1 },
+  { id: 'peach',   label: 'Peach',   bg: '#f0c8b2', ink: '#4b2217', ask: 'Peel the peach',      how: 'Drag down to peel it',    en: 'You\u2019re a real peach', zh: '你桃不掉了' },
+  { id: 'kiwi',    label: 'Kiwi',    bg: '#cdd2a6', ink: '#2f3514', ask: 'Open the kiwi',       how: 'Drag sideways to open it', en: 'You\u2019re the kiwi to my heart', zh: '猕上你了', side: 1 },
+  { id: 'melon',   label: 'Melon',   bg: '#b7d1ba', ink: '#1c3a26', ask: 'Open the watermelon', how: 'Drag up to lift the top',  en: 'You\u2019re one in a melon', zh: '瓜分我的心', up: 1 }
+];
+// -------------------------------------------------------------------------------
+// ---------- shared helpers: renderer, light, materials, sound ----------
+const $ = i => document.getElementById(i), T = THREE, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), say = t => { if ($('say').textContent !== t) $('say').textContent = t; };
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, col = h => new T.Color(h).convertSRGBToLinear();
+function stage3d(fov) {
+  const gl = new T.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.outputEncoding = T.sRGBEncoding; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1.1; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(fov, 1, .1, 80), box = new T.Scene(); box.background = new T.Color('#8c8985');
+  const lamp = (x, y, z, w, h, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k * .95), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); box.add(m); }; lamp(-5, 5, 4, 4, 4, 7); lamp(6, 2, 3, 2, 6, 3); lamp(0, 6, -4, 8, 2, 3);
+  scene.environment = new T.PMREMGenerator(gl).fromScene(box, .03).texture; scene.add(new T.HemisphereLight('#dfeaff', '#a5563a', .28));
+  const sun = new T.DirectionalLight('#fff0d8', 1.2); sun.position.set(-3.4, 6.5, 5); sun.target.position.y = .8; sun.castShadow = true; sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 18 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .015; sun.shadow.radius = matchMedia('(pointer:coarse)').matches ? 3.2 : 6; scene.add(sun, sun.target);
+  const rim = new T.DirectionalLight('#fff1e2', 1.9); rim.position.set(3.4, 3.2, -5); scene.add(rim);
+  const table = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ color: '#2a0410', opacity: .24 })); table.rotation.x = -PI / 2; table.receiveShadow = true; scene.add(table);
+  const std = (h, r = .7, o = {}) => new T.MeshStandardMaterial({ color: col(h), roughness: r, envMapIntensity: .55, ...o }), shiny = (h, o = {}) => new T.MeshPhysicalMaterial({ color: col(h), roughness: .25, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .8, ...o });
+  const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  const add = (g, geo, m, x = 0, y = 0, z = 0) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; }, ball = new T.SphereGeometry(1, 32, 20), blob = (g, m, x, y, z, a, b = a, c = a) => { const q = add(g, ball, m, x, y, z); q.scale.set(a, b, c); return q; };
+  const lathe = (g, p, m) => add(g, new T.LatheGeometry(p.map(q => new T.Vector2(...q)), 96), m);
+  const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.absarc(a, b, r, 0, PI / 2); s.absarc(-a, b, r, PI / 2, PI); s.absarc(-a, -b, r, PI, PI * 1.5); s.absarc(a, -b, r, PI * 1.5, PI * 2); const g = new T.ExtrudeGeometry(s, { depth: d - .02, bevelSize: .01, bevelThickness: .01, bevelSegments: 3, curveSegments: 6 }); g.translate(0, 0, -d / 2 + .01); return g; };
+  const M = { icing: std('#fff8ee', .42), red: shiny('#c81e2b'), green: shiny('#1d7a51'), gold: std('#e2a740', .24, { metalness: 1, envMapIntensity: 1.3 }) };
+  let ac, hiss, f; const sound = { wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .1 ? 1 : .3); const s = ac.createBufferSource(); f = ac.createBiquadFilter(); s.buffer = b; s.loop = true; f.type = 'bandpass'; hiss = ac.createGain(); hiss.gain.value = 0; s.connect(f).connect(hiss).connect(ac.destination); s.start(); } ac.resume(); } catch (e) {} },
+    rub(v, hz) { if (hiss) { f.frequency.value = hz; hiss.gain.setTargetAtTime(Math.min(.14, v), ac.currentTime, .04); } }, note(hz, wait = 0, v = .1) { if (!ac) return; const t = ac.currentTime + wait; for (const [k, a, l] of [[1, 1, 1.6], [4.02, .22, .5]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + l); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + l + .1); } } };
+  return { gl, scene, cam, sun, table, std, shiny, canvasTex, add, blob, lathe, slab, M, sound };
+}
+const pointer = (cam, z) => { const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 0, 1), -z), v = new T.Vector3(); return e => { ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, v) ? [v.x, v.y] : [0, 0]; }; };
+// Fits an object H tall and W wide (centred at height mid) into the free part of the screen: under the header, or beside it on a phone held sideways.
+function place(gl, cam, H, W, mid, rise) {
+  const w = innerWidth, h = innerHeight, side = w > h && h < 500, top = side ? 14 : document.querySelector('header').getBoundingClientRect().bottom + 8, low = side ? 24 : document.querySelector('footer').offsetHeight * .62 + 14, left = side ? w * .4 : 0;
+  gl.setSize(w, h, false); cam.aspect = w / h; const tan = Math.tan(cam.fov * PI / 360), rh = h - top - low, rw = w - left, D = Math.max(H * h / rh, W * h / rw) / (2 * tan);
+  cam.position.set(0, mid + D * rise, D); cam.lookAt(0, mid, 0); cam.setViewOffset(w, h, w / 2 - (left + rw / 2), h / 2 - (top + rh / 2), w, h); cam.updateProjectionMatrix();
+}
+// Drops the resolution a step when a phone cannot keep up.
+const pace = (gl, fit) => { let sum = 0, n = 0; return ms => { if (document.hidden || ms > 250) return; sum += ms; if (++n < 45) return; const r = gl.getPixelRatio(); if (sum / n > 23 && r > 1) { gl.setPixelRatio(Math.max(1, r - .35)); fit(); } sum = n = 0; }; };
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+function start(boot, fonts, zh) { const all = fonts.map(f => document.fonts.load(f)); if (zh) all.push(document.fonts.load(...zh)); if (!window.THREE) return say('The 3D library did not load. Check your connection and reload.'); Promise.race([Promise.all(all), new Promise(r => setTimeout(r, 2500))]).catch(() => {}).then(() => { try { boot(); } catch (e) { console.error(e); say('This card needs WebGL. Try opening it in Chrome or Safari.'); } }); }
+
+
+function boot() {
+  const { gl, scene, cam, add, blob, lathe, slab, M, std, shiny, canvasTex, table, sound } = stage3d(24);
+  const root = new T.Group(); scene.add(root);
+  // small fruit drawings for the buttons
+  const ART = {
+    orange: (a, b, c) => `<circle cx="16" cy="16" r="13" fill="${a}"/><circle cx="16" cy="16" r="10.8" fill="${b}"/>` + [0, 1, 2, 3, 4, 5].map(k => `<path d="M16 14.5L12.4 8.4Q16 5.4 19.6 8.4Z" fill="${c}" transform="rotate(${k * 60} 16 16)"/>`).join(''),
+    lychee: (a, b, c) => `<circle cx="16" cy="17" r="11.3" fill="${b}" stroke="${a}" stroke-width="1.4"/><path d="M4 17l3-3 3 3 3-3 3 3 3-3 3 3 3-3 3 3A12 12 0 0 1 4 17Z" fill="${a}"/><g fill="${c}"><circle cx="10" cy="21" r="1.3"/><circle cx="16" cy="23" r="1.3"/><circle cx="22" cy="21" r="1.3"/></g>`,
+    banana: (a, b, c) => `<path d="M8 5C7 18 14 27 27 26C28 25 28 23 27 22C19 21 14 14 12 5Z" fill="${a}"/><path d="M8 5L8.5 2.5H11.5L12 5Z" fill="${c}"/><path d="M10.3 8C11 17 17 23 25 24" fill="none" stroke="${b}" stroke-width="1.2" stroke-linecap="round"/>`,
+    avocado: (a, b, c) => { const d = 'M16 3C21 3 21.5 9 24 13.5C28 21 23.5 29 16 29C8.5 29 4 21 8 13.5C10.5 9 11 3 16 3Z'; return `<path d="${d}" fill="${a}"/><path d="${d}" fill="${b}" transform="translate(3.2 3.4) scale(.8)"/><circle cx="16" cy="20.5" r="4.6" fill="${c}"/>`; },
+    berry: (a, b, c) => `<path d="M16 29.5C8 25 3.5 17 5.5 11C8 6.5 24 6.5 26.5 11C28.5 17 24 25 16 29.5Z" fill="${a}"/><path d="M6.5 9.5L12 3.5L16 6.5L20 3.5L25.5 9.5L19.5 11L16 14.5L12.5 11Z" fill="${c}"/><g fill="${b}"><circle cx="10" cy="16" r="1.1"/><circle cx="22" cy="16" r="1.1"/><circle cx="16" cy="19" r="1.1"/><circle cx="12.5" cy="22.5" r="1.1"/><circle cx="19.5" cy="22.5" r="1.1"/></g>`,
+    peach: (a, b, c) => `<circle cx="16" cy="18" r="11.5" fill="${a}"/><path d="M16 7C11.5 12 11.5 22 15.5 29.4" fill="none" stroke="${b}" stroke-width="1.8" stroke-linecap="round"/><path d="M16 8C17 3 23 1.5 28 4.5C25 9 20 10 16 8Z" fill="${c}"/>`,
+    kiwi: (a, b, c) => `<ellipse cx="16" cy="16" rx="13" ry="12" fill="${a}"/><ellipse cx="16" cy="16" rx="11.2" ry="10.2" fill="${b}"/><ellipse cx="16" cy="16" rx="3.8" ry="3.4" fill="${c}"/>` + Array.from({ length: 10 }, (_, k) => `<ellipse cx="16" cy="9.9" rx=".8" ry="1.4" fill="#2b2412" transform="rotate(${k * 36} 16 16)"/>`).join(''),
+    melon: (a, b, c) => `<path d="M2.5 9.5A13.5 13.5 0 0 0 29.5 9.5Z" fill="${a}"/><path d="M5 9.5A11 11 0 0 0 27 9.5Z" fill="#f4f3d0"/><path d="M6.4 9.5A9.6 9.6 0 0 0 25.6 9.5Z" fill="${b}"/><g fill="${c}"><ellipse cx="11.5" cy="12.8" rx=".9" ry="1.4"/><ellipse cx="16" cy="15.4" rx=".9" ry="1.4"/><ellipse cx="20.5" cy="12.8" rx=".9" ry="1.4"/></g>`
+  }, TINT = { orange: ['#f07d12', '#fff0d2', '#ff9a2a'], lychee: ['#c2263e', '#fffaf6', '#f08a94'], banana: ['#f6c42c', '#c98f12', '#6b4a1a'], avocado: ['#4a6a26', '#dfe08a', '#8a4f24'], berry: ['#e2303f', '#ffe08a', '#3f8f45'], peach: ['#ff9d78', '#e8606a', '#4c9550'], kiwi: ['#86602f', '#9cc33f', '#f6f3cf'], melon: ['#2f7d43', '#f0485a', '#2b1a14'] };
+
+  // a plain round plinth in the backdrop's own colour; its flat top sits just below y = 0
+  const plate = new T.Group(); scene.add(plate); table.position.y = -.175;
+  const plinth = std('#ffffff', .8);
+  lathe(plate, [[1.31, -.175], [1.325, -.16], [1.325, -.05], [1.318, -.028], [1.3, -.015], [1.27, -.012], [1.2, -.012], [0, -.012]], plinth);
+
+  // the soft dark patch where a fruit touches the plinth
+  const touch = new T.Mesh(new T.PlaneGeometry(2.3, 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, map: canvasTex(256, 256, c => { const g = c.createRadialGradient(128, 128, 6, 128, 128, 126); g.addColorStop(0, 'rgba(0,0,0,.34)'); g.addColorStop(.35, 'rgba(0,0,0,.15)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }) })); touch.rotation.x = -PI / 2; touch.position.y = -.008; plate.add(touch);
+  // paper confetti for the moment the fruit opens
+  const bitG = new T.PlaneGeometry(.085, .055), bitM = ['#fffaf0', '#f3e6cf', '#fffaf0', '#d9b56c'].map(h => std(h, .7, { side: 2 })); let bitT = 9;
+  const bits = Array.from({ length: 56 }, (_, i) => { const m = new T.Mesh(bitG, bitM[i % 4]); m.visible = false; scene.add(m); return { m, v: new T.Vector3(), w: 0 }; });
+  function burst() { if (calm) return; bitT = 0; for (const b of bits) { const a = Math.random() * 2 * PI, k = .5 + Math.random() * 1.3; b.m.position.set(0, 1.3, 0); b.v.set(Math.cos(a) * k, 2.2 + Math.random() * 2.2, Math.sin(a) * k); b.w = 3 + Math.random() * 7; b.m.rotation.set(a, a * 2, a * 3); b.m.visible = true; } }
+  function flutter(dt) { if (bitT > 4) return; bitT += dt; for (const b of bits) { const q = b.m.position; b.v.y = Math.max(-.95, b.v.y - 5 * dt); b.v.x *= 1 - .7 * dt; b.v.z *= 1 - .7 * dt; if (q.y > -.15) { q.addScaledVector(b.v, dt); b.m.rotation.x += b.w * dt; b.m.rotation.z += b.w * .6 * dt; } b.m.scale.setScalar(Math.max(.001, clamp((4 - bitT) / .8))); if (bitT > 4) b.m.visible = false; } }
+  const LATIN = '"Caveat Brush",Figtree,"PingFang SC","Microsoft YaHei",sans-serif', ZH = '"Ma Shan Zheng","Kaiti SC",KaiTi,cursive';
+  const lineText = (c, w, h, o, k, a, b) => { c.textAlign = 'center'; c.textBaseline = 'middle'; const f = (t, y, s, fam, col) => { c.font = `400 ${s}px ${fam}`; s *= Math.min(1, w * .84 / c.measureText(t).width); c.font = `400 ${s}px ${fam}`; c.fillStyle = col; c.fillText(t, w / 2, y); }; f(o.en, h * .34 * k, h * .19, LATIN, a); f(o.zh, h * .66 * k, h * .19, ZH, b); };
+
+  // the paper slip every object hides
+  const slipT = canvasTex(1024, 560, () => {}), slip = new T.Group(); root.add(slip);
+  { const g = new T.PlaneGeometry(2.36, 1.29, 40, 12), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i); p.setZ(i, .1 * Math.cos(x * 1.5) - .05 + .02 * Math.sin(y * 4 + x)); } g.computeVertexNormals(); const m = new T.Mesh(g, std('#ffffff', .9, { map: slipT, side: 2 })); m.castShadow = false; slip.add(m); }
+  function writeSlip(o) { const c = slipT.image.getContext('2d'), w = 1024, h = 560; c.fillStyle = '#fbf8f2'; c.fillRect(0, 0, w, h);
+    lineText(c, w, h, o, 1, o.ink, o.ink); c.font = `500 34px ${LATIN}`; c.fillStyle = o.ink; c.fillText(FROM, w / 2, h * .855); slipT.needsUpdate = true; }
+
+  // ---------- light that soaks into the fruit ----------
+  // Softens the shadow edge, lets the back light glow through and brightens thin rims, all in the colour of the flesh.
+  // With `stone`, the view ray is bent into the flesh and a blurred dark stone shows inside, shifting as the fruit turns.
+  function sss(m, tint, k, stone) {
+    const eye = { value: new T.Vector3(0, 0, 9) }; m.userData.eye = eye.value;
+    m.onBeforeCompile = s => { s.uniforms.uTint = { value: col(tint) }; s.uniforms.uSoak = { value: k * 1.35 }; s.uniforms.uEye = eye;
+      s.vertexShader = 'varying vec3 vObj;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvObj = position;');
+      s.fragmentShader = 'varying vec3 vObj;\nuniform vec3 uTint;\nuniform vec3 uEye;\nuniform float uSoak;\n' + s.fragmentShader.replace('#include <aomap_fragment>', `#include <aomap_fragment>
+        { vec3 sV = normalize(vViewPosition), soak = vec3(0.);
+          #if NUM_DIR_LIGHTS > 0
+          for (int i = 0; i < NUM_DIR_LIGHTS; i++) { vec3 sL = directionalLights[i].direction; float nl = dot(normal, sL), w = max(0., (nl + .6) / 1.6);
+            soak += directionalLights[i].color * (max(0., w * w - max(nl, 0.)) * 1.3 + pow(clamp(dot(sV, -normalize(sL + normal * .35)), 0., 1.), 3.) * .9); }
+          #endif
+          soak += vec3(.38) * pow(1. - clamp(dot(normal, sV), 0., 1.), 2.5);
+          totalEmissiveRadiance += soak * uTint * uSoak * (diffuseColor.rgb * .7 + .3); }`);
+      if (stone) s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { vec3 oN = normalize(vObj), rd = refract(normalize(vObj - uEye), oN, .75), sr = vec3(.36, .5, .36), sq = (vObj - vec3(0., -.06, 0.)) / sr, sd = rd / sr;
+          float st = -dot(sq, sd) / dot(sd, sd), core = 1. - smoothstep(.4, 1.5, length(sq + st * sd)), thick = smoothstep(.66, .96, -dot(rd, oN));
+          diffuseColor.rgb *= mix(vec3(.9, .77, .75), vec3(1.), thick);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.17, .055, .035), core * .44);
+          diffuseColor.rgb *= mix(vec3(1., .74, .72), vec3(1.), smoothstep(-.95, .1, vObj.y)); }`); };
+    m.customProgramCacheKey = () => stone ? 'soak-stone' : 'soak'; return m;
+  }
+  // fine fibres running from top to bottom, for flesh
+  const fibres = (n, ink) => canvasTex(1024, 512, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); c.lineCap = 'round'; for (let i = 0; i < n; i++) { const x = 8 + rnd() * (w - 16), y = rnd() * h, l = 20 + rnd() * 90; c.strokeStyle = `rgba(${ink},${.05 + rnd() * .16})`; c.lineWidth = 1 + rnd() * 4; c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + rnd() * 8 - 4, y + l / 2, x, y + l); c.stroke(); } });
+
+  // ---------- a small smiling face, laid on a rounded surface ----------
+  const eyeM = shiny('#2a1712', { roughness: .15 }), glint = std('#ffffff', .3), blushM = new T.MeshStandardMaterial({ color: col('#ff6f7d'), roughness: .8, transparent: true, opacity: .6, depthWrite: false }), smiles = [];
+  function smiley(g, [cx, cy, cz], [a, b, c], s = 1, up = 0, turn = 0) { // centre, radii, size, how high on the surface, which way it looks
+    const f = new T.Group(); g.add(f); const on = (u, v, out = 0) => { const az = u * s / a + turn, e = up + v * s / b; return [cx + (a + out) * Math.sin(az) * Math.cos(e), cy + (b + out) * Math.sin(e), cz + (c + out) * Math.cos(az) * Math.cos(e)]; };
+    const dab = (m, u, v, x, y, z, out = 0) => { const q = blob(f, m, ...on(u, v, out), x * s, y * s, z * s); q.rotation.set(-(up + v * s / b), u * s / a + turn, 0, 'YXZ'); q.castShadow = false; return q; }, eyes = [];
+    for (const k of [-1, 1]) { eyes.push(dab(eyeM, k * .135, 0, .036, .046, .02)); dab(glint, k * .135 - .012, .017, .011, .012, .008, .016 * s); dab(blushM, k * .225, -.062, .046, .028, .008); }
+    const pts = Array.from({ length: 9 }, (_, i) => { const t = i / 4 - 1; return new T.Vector3(...on(t * .05, -.05 - .034 * (1 - t * t), .006 * s)); }), m = add(f, new T.TubeGeometry(new T.CatmullRomCurve3(pts), 20, .0095 * s, 8), eyeM); m.castShadow = false; smiles.push(...eyes); return f;
+  }
+
+  const things = {};
+  // ---------- anything with a skin that peels down in strips ----------
+  // prof: [radius, height] points from the bottom of the fruit to the top. Each strip keeps its width and only its bend changes.
+  function peeler(o) {
+    const g = new T.Group(); root.add(g); const N = 44, W = 14, cv = new T.CatmullRomCurve3(o.prof.map(q => new T.Vector3(q[0], q[1], 0))), pts = cv.getSpacedPoints(N).map(v => [Math.max(0, v.x), v.y]), S = cv.getLength(), ds = S / N;
+    const ang = pts.map((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(N, i + 1)]; return Math.atan2(b[1] - a[1], b[0] - a[0]); }), bendX = o.bend || (() => 0), low = o.prof[0][1];
+    const strips = Array.from({ length: o.n }, (_, k) => { const q = new T.BufferGeometry(), ix = [], uv = []; for (let i = 0; i <= N; i++) for (let j = 0; j <= W; j++) { uv.push((k + j / W) / o.n * 4, i / N * 2); if (i < N && j < W) { const a = i * (W + 1) + j; ix.push(a, a + W + 1, a + 1, a + 1, a + W + 1, a + W + 2); } } q.setAttribute('position', new T.BufferAttribute(new Float32Array((N + 1) * (W + 1) * 3), 3)); q.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); q.setIndex(ix); add(g, q, o.skin); add(g, q, o.pith); return q; });
+    const cap = o.cap(g); if (cap) g.add(cap); let lastP = -1;
+    function shape(p) { if (Math.abs(p - lastP) < 1e-4) return; lastP = p;
+      strips.forEach((q, k) => { const late = (k * 7 % o.n) / o.n * .22, pp = clamp(p * 1.22 - late), P = q.attributes.position.array, az = (k + .5) / o.n * 2 * PI + (o.turn || 0), ca = Math.cos(az), sa = Math.sin(az); let r = pts[0][0], y = pts[0][1], bend = 0;
+        for (let i = 0; i <= N; i++) { const t = i / N; if (i) { const a = (ang[i] + ang[i - 1]) / 2 - bend; r += Math.cos(a) * ds; y += Math.sin(a) * ds; } const e = clamp((pp * (1 + .35) - (1 - t)) / .35), f = t > o.hold ? e * e * (3 - 2 * e) : 0; bend += f * o.curl * ds * (1 + .12 * Math.sin(k * 2.3));
+          const h = pts[i][0], gap = pp > .02 ? 1 - .05 * Math.min(1, pp * 4) : 1, yy = Math.max(y, low + .012 + .012 * t); for (let j = 0; j <= W; j++) { const d = (j / W * 2 - 1) * PI / o.n * gap, lat = h * Math.sin(d) * (1 - .12 * f), rad = r - h * (1 - Math.cos(d)) * (1 - .55 * f), rr = rad + (o.bump ? o.bump(k, i, j, h) : 0), n = (i * (W + 1) + j) * 3; P[n] = rr * ca - lat * sa + bendX(yy); P[n + 1] = yy; P[n + 2] = rr * sa + lat * ca; } }
+        q.attributes.position.needsUpdate = true; q.computeVertexNormals();
+        if (!k && cap) { const last = (N * (W + 1) + (W >> 1)) * 3; cap.position.set(P[last], P[last + 1], P[last + 2]); cap.rotation.set(sa * -bend, 0, ca * -bend, 'YXZ'); } }); }
+    return { g, shape };
+  }
+  const ballProf = (r, sq = 1) => Array.from({ length: 13 }, (_, i) => { const a = i / 12 * PI; return [r * Math.sin(a), r * sq * (1 - Math.cos(a))]; });
+  const pores = canvasTex(512, 512, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); for (let i = 0; i < 1500; i++) { c.fillStyle = `rgba(190,70,0,${.12 + rnd() * .16})`; c.beginPath(); c.arc(rnd() * w, rnd() * w, 1.5 + rnd() * 3, 0, 7); c.fill(); } });
+  const leafG = (() => { const q = new T.PlaneGeometry(.3, .62, 10, 18), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / .62 + .5, x = p.getX(i) * Math.pow(Math.sin(PI * clamp(t, .01, .99)), .8); p.setXYZ(i, x, t * .62, .5 * Math.abs(x) - .22 * t * t); } q.computeVertexNormals(); return q; })();
+
+  // ---------- clementine ----------
+  { const R = .8, o = peeler({ prof: ballProf(R, .9), n: 7, curl: 2.5 / R, hold: .36, turn: .3, skin: sss(shiny('#f07d12', { map: pores, bumpMap: pores, bumpScale: .012, roughness: .46, clearcoat: .3, clearcoatRoughness: .3 }), '#ff7a1c', .35), pith: sss(std('#fff0d2', .95, { side: T.BackSide }), '#ffc98a', .3), cap() { const c = new T.Group(); lathe(c, [[.11, -.005], [.09, .03], [.03, .045], [0, .045]], M.green); const s = add(c, new T.CylinderGeometry(.028, .036, .13, 12), std('#6b4a24', .9), 0, .09, 0); const l = add(c, leafG, std('#2c8a4e', .5, { side: 2 }), .02, .06, 0); l.rotation.set(1.0, 1.1, 0, 'YXZ'); return c; } });
+    const q = new T.SphereGeometry(1, 160, 70), p = q.attributes.position, cs = [], a = col('#ff9a2a'), b = col('#ffe3b0'); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = Math.pow(Math.abs(Math.sin(Math.atan2(z, x) * 5)), .35), k = .8 + .2 * f, s = Math.hypot(x, z); p.setXYZ(i, x * (1 - s + s * k) * .72, y * .62, z * (1 - s + s * k) * .72); const m = clamp((1 - f) * 2.2 + (rnd() < .012 ? .5 : 0)); cs.push(a.r + (b.r - a.r) * m, a.g + (b.g - a.g) * m, a.b + (b.b - a.b) * m); } q.setAttribute('color', new T.Float32BufferAttribute(cs, 3)); q.computeVertexNormals(); const pulp = fibres(1500, '205,80,0'); add(o.g, q, sss(new T.MeshPhysicalMaterial({ vertexColors: true, map: pulp, bumpMap: pulp, bumpScale: .008, roughness: .36, clearcoat: .55, clearcoatRoughness: .22, envMapIntensity: .6 }), '#ff8420', .8), 0, .7, 0);
+    smiley(o.g, [0, .7, 0], [.725, .625, .725], 1.35, .02);
+    things.orange = { g: o.g, slip: [0, 2.0, .5], open(p) { o.shape(p); o.g.scale.setScalar(1 - .14 * p); } }; }
+
+  // ---------- lychee ----------
+  { const rind = canvasTex(512, 512, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); for (let i = 0; i < 90; i++) { const r = 14 + rnd() * 46, x = r + rnd() * (w - 2 * r), y = r + rnd() * (w - 2 * r), g = c.createRadialGradient(x, y, 0, x, y, r), q = ['120,40,30', '235,170,120', '150,30,60'][i % 3]; g.addColorStop(0, `rgba(${q},.3)`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, 2 * r, 2 * r); } });
+    const R = .78, o = peeler({ prof: ballProf(R, 1.02), n: 6, curl: 2.5 / R, hold: .38, turn: .52, bump: (k, i, j, h) => .034 * Math.pow(Math.abs(Math.sin((k * 14 + j) * PI / 3.5 + (i >> 2) * .9) * Math.sin(i * PI / 4)), .8) * Math.min(1, h * 3), skin: sss(std('#cf3148', .6, { map: rind }), '#ff4a55', .3), pith: sss(std('#f7d9cf', .72, { side: T.BackSide }), '#ff9f96', .4), cap() { const c = new T.Group(), s = add(c, new T.CylinderGeometry(.03, .045, .34, 10), std('#6a4425', .95), .03, .15, 0); s.rotation.z = -.22; const l = add(c, leafG, std('#1f7a45', .5, { side: 2 }), .06, .2, 0); l.rotation.set(1.05, 1.2, 0, 'YXZ'); return c; } });
+    // the flesh: slightly uneven, with a seam down one side and a dimple at the stem
+    const q = new T.SphereGeometry(1, 144, 96), v = q.attributes.position; for (let i = 0; i < v.count; i++) { const x = v.getX(i), y = v.getY(i), z = v.getZ(i), a = Math.atan2(z, x), s = Math.hypot(x, z), k = 1 + .022 * Math.sin(x * 3.1 + y * 2) * Math.sin(z * 3.4 - y * 1.7) + .005 * s * Math.sin(a * 9 + y * 3) - .045 * s * Math.pow(.5 + .5 * Math.cos(a - .45), 60) - (y > 0 ? .11 * Math.exp(-s * s / .05) : 0); v.setXYZ(i, x * k, y * k, z * k); } q.computeVertexNormals();
+    const flesh = sss(shiny('#f6ece7', { roughness: .3, clearcoat: .85, clearcoatRoughness: .17, envMapIntensity: .7, bumpMap: fibres(700, '60,60,60'), bumpScale: .006 }), '#ffd0c4', .55, true), f = add(o.g, q, flesh, 0, .8, 0); f.scale.set(.69, .71, .69); f.rotation.y = -PI / 2; f.onBeforeRender = () => { f.worldToLocal(flesh.userData.eye.copy(cam.position)); }; smiley(o.g, [0, .8, 0], [.69, .71, .69], 1.35, .02); things.lychee = { g: o.g, slip: [0, 2.05, .5], open(p) { o.shape(p); o.g.scale.setScalar(1 - .14 * p); } }; }
+
+  // ---------- banana ----------
+  { const prof = [[0, 0], [.1, .01], [.2, .14], [.3, .42], [.34, .8], [.335, 1.2], [.28, 1.55], [.17, 1.82], [.085, 1.95], [.075, 2.08]], bx = y => .2 * Math.pow(y / 2.1 * 1.7 - .85, 2) - .1, spots = canvasTex(512, 512, (c, w) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, w); for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(110,60,10,${.12 + rnd() * .3})`; c.beginPath(); c.ellipse(rnd() * w, rnd() * w, 1 + rnd() * 3, 4 + rnd() * 9, 0, 0, 7); c.fill(); } });
+    const o = peeler({ prof, n: 5, curl: 2.05, hold: .3, turn: .9, bend: bx, skin: sss(std('#f6c42c', .5, { map: spots }), '#ffb52e', .3), pith: sss(std('#fff1c4', .9, { side: T.BackSide }), '#ffdc8a', .35), cap() { const c = new T.Group(); add(c, new T.CylinderGeometry(.06, .078, .16, 12), std('#9c8a2c', .8), 0, .05, 0); add(c, new T.CylinderGeometry(.056, .06, .035, 12), std('#4a3414', .9), 0, .145, 0); return c; } });
+    const pr = prof.slice(1, 9).map(([r, y]) => [r * .87, y]); pr.push([.05, 1.99], [0, 2.02]); const q = new T.LatheGeometry(new T.CatmullRomCurve3(pr.map(v => new T.Vector3(...v, 0))).getPoints(50).map(v => new T.Vector2(Math.max(0, v.x), v.y)), 60), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), a = Math.atan2(p.getZ(i), p.getX(i)), k = 1 - .025 * Math.abs(Math.sin(a * 2.5)); p.setXYZ(i, p.getX(i) * k + bx(y), y, p.getZ(i) * k); } q.computeVertexNormals(); const grain = fibres(420, '190,140,60'); add(o.g, q, sss(std('#fff0c6', .5, { map: grain, bumpMap: grain, bumpScale: .006 }), '#ffd98c', .5));
+    const e = add(o.g, new T.CylinderGeometry(.11, .1, .05, 16), std('#4a3414', .9), bx(0), .02, 0); smiley(o.g, [bx(1.32), 1.32, 0], [.285, .9, .285], .84, 0); things.banana = { g: o.g, slip: [0, 2.3, .55], open(p) { o.shape(p); o.g.scale.setScalar(.98 - .16 * p); } }; }
+
+  // ---------- avocado ----------
+  { const g = new T.Group(); root.add(g); const prof = [[0, 0], [.3, .03], [.55, .22], [.66, .55], [.6, .92], [.42, 1.28], [.3, 1.56], [.19, 1.72], [0, 1.77]], P2 = new T.CatmullRomCurve3(prof.map(q => new T.Vector3(...q, 0))).getPoints(70).map(v => [Math.max(0, v.x), v.y]);
+    const face = canvasTex(1024, 1024, (c, w) => { const at = (x, y) => [w / 2 + x * 540, w - 30 - y * 540], out = k => { c.beginPath(); for (const s of [1, -1]) (s > 0 ? P2 : [...P2].reverse()).forEach(([x, y]) => c.lineTo(...at(s * x * k, .85 + (y - .85) * k))); c.closePath(); }; c.fillStyle = '#3f5a1e'; c.fillRect(0, 0, w, w); for (const [k, q] of [[.955, '#8fae3c'], [.92, '#b9cc5a'], [.86, '#d8dd80'], [.76, '#ecea9f'], [.6, '#f5f0b4']]) { c.fillStyle = q; c.filter = 'blur(7px)'; out(k); c.fill(); } c.filter = 'none'; });
+    const mkHalf = k => { const h = new T.Group(); g.add(h); const q = new T.LatheGeometry(P2.map(v => new T.Vector2(...v)), 70, k > 0 ? -PI / 2 : PI / 2, PI), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), e = Math.abs(z) > .02 ? 1 : 0, b = 1 + e * .018 * (Math.sin(x * 23 + y * 11) * Math.sin(y * 27 + z * 9) + Math.sin(z * 31 - y * 17) * .6); p.setXYZ(i, x * b, y, z * b); } q.computeVertexNormals(); add(h, q, std('#33491f', .5));
+      const s = new T.Shape(); P2.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); [...P2].reverse().forEach(([x, y]) => s.lineTo(-x, y)); const f = new T.ShapeGeometry(s), u = f.attributes.uv, fp = f.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, .5 + fp.getX(i) * 540 / 1024, (30 + fp.getY(i) * 540) / 1024); const m = add(h, f, sss(std('#ffffff', .42, { map: face, side: 2 }), '#e4e88a', .35)); m.position.z = k * -.001; return h; };
+    const back = mkHalf(-1), front = mkHalf(1); // the back half keeps the stone, the front half has the hollow
+    blob(back, sss(shiny('#8a4f24', { roughness: .5, clearcoat: .3, clearcoatRoughness: .35, bumpMap: fibres(500, '60,40,20'), bumpScale: .008 }), '#b8622c', .25), 0, .6, .02, .29, .31, .27);
+    smiley(back, [0, .6, .02], [.292, .312, .272], .8, .04);
+    const hol = add(front, new T.CircleGeometry(.29, 48), std('#c9bd62', .8, { side: 2 }), 0, .6, -.006), h2 = add(front, new T.CircleGeometry(.2, 48), std('#a89a48', .85, { side: 2 }), -.03, .63, -.01); hol.castShadow = h2.castShadow = false;
+    for (const h of [back, front]) blob(h, std('#6b4a24', .9), 0, 1.77, h === front ? .02 : -.02, .05, .05, .03);
+    g.scale.setScalar(.98); things.avocado = { g, slip: [0, 2.32, .45], open(p) { const e = p * p * (3 - 2 * p); front.position.set(-.7 * e, 0, .62 * Math.sin(e * PI)); front.rotation.y = -PI * .95 * e; back.position.x = .66 * e; back.rotation.y = -.1 * e; g.rotation.y = -.35 * (1 - e); } }; }
+
+  // ---------- fruit that opens into two halves, like a book ----------
+  // prof: [radius, height] from bottom to top. draw paints the cut side; out(k) traces the outline at size k, at(x, y) turns fruit units into pixels.
+  function split(o) {
+    const g = new T.Group(); root.add(g); const P2 = new T.CatmullRomCurve3(o.prof.map(q => new T.Vector3(...q, 0))).getPoints(70).map(v => [Math.max(0, v.x), v.y]), U = o.unit || 540, at = (x, y) => [512 + x * U, 994 - y * U];
+    const tex = canvasTex(1024, 1024, c => { const out = k => { c.beginPath(); for (const s of [1, -1]) (s > 0 ? P2 : [...P2].reverse()).forEach(([x, y]) => c.lineTo(...at(s * x * k, o.mid + (y - o.mid) * k))); c.closePath(); }; o.draw(c, at, out, U); });
+    const half = k => { const h = new T.Group(); g.add(h); const q = new T.LatheGeometry(P2.map(v => new T.Vector2(...v)), 80, k > 0 ? -PI / 2 : PI / 2, PI), p = q.attributes.position; if (o.bump) for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), b = Math.abs(z) > .02 ? 1 + o.bump(x, y, z) : 1; p.setXYZ(i, x * b, y, z * b); } q.computeVertexNormals(); add(h, q, o.skin);
+      const s = new T.Shape(); P2.forEach(([x, y], i) => s[i ? 'lineTo' : 'moveTo'](x, y)); [...P2].reverse().forEach(([x, y]) => s.lineTo(-x, y)); const f = new T.ShapeGeometry(s), u = f.attributes.uv, fp = f.attributes.position; for (let i = 0; i < u.count; i++) u.setXY(i, .5 + fp.getX(i) * U / 1024, (30 + fp.getY(i) * U) / 1024); add(h, f, o.cut).position.z = k * -.001; return h; };
+    o.cut = sss(new T.MeshPhysicalMaterial({ map: tex, side: 2, roughness: .3, clearcoat: .6, clearcoatRoughness: .2, envMapIntensity: .5 }), o.soak, .35); const back = half(-1), front = half(1), w = o.wide;
+    return { g, back, front, P2, open(p) { const e = p * p * (3 - 2 * p); front.position.set(-w * e, 0, w * .9 * Math.sin(e * PI)); front.rotation.y = -PI * .95 * e; back.position.x = w * .96 * e; back.rotation.y = -.1 * e; g.rotation.y = -.35 * (1 - e); g.scale.setScalar(1 - .06 * e); } };
+  }
+  const soft = (c, px, f) => { c.filter = `blur(${px}px)`; f(); c.filter = 'none'; };
+
+  // ---------- strawberry ----------
+  { const prof = [[0, 0], [.13, .03], [.3, .22], [.5, .62], [.64, 1.02], [.6, 1.3], [.4, 1.44], [.18, 1.43], [0, 1.4]], heart = (c, x, y, k) => { c.beginPath(); c.moveTo(x, y + 150 * k); c.bezierCurveTo(x - 60 * k, y + 95 * k, x - 150 * k, y + 20 * k, x - 140 * k, y - 60 * k); c.bezierCurveTo(x - 130 * k, y - 135 * k, x - 35 * k, y - 140 * k, x, y - 70 * k); c.bezierCurveTo(x + 35 * k, y - 140 * k, x + 130 * k, y - 135 * k, x + 140 * k, y - 60 * k); c.bezierCurveTo(x + 150 * k, y + 20 * k, x + 60 * k, y + 95 * k, x, y + 150 * k); c.fill(); };
+    const o = split({ prof, mid: .82, wide: .68, soak: '#ff8f8a', skin: sss(shiny('#e01f33', { roughness: .2, clearcoatRoughness: .06 }), '#ff3a3a', .35), draw(c, at, out) { c.fillStyle = '#d81f33'; c.fillRect(0, 0, 1024, 1024); for (const [k, q] of [[.94, '#ea3d4a'], [.86, '#f4666a'], [.76, '#fb9490'], [.62, '#ffbdb4']]) soft(c, 9, () => { c.fillStyle = q; out(k); c.fill(); }); const [x, y] = at(0, .92); c.strokeStyle = 'rgba(255,240,232,.55)'; c.lineCap = 'round'; for (let i = 0; i < 46; i++) { const a = i / 46 * 2 * PI; c.lineWidth = 3 + rnd() * 4; c.beginPath(); c.moveTo(x + 150 * Math.cos(a), y + 150 * Math.sin(a)); c.lineTo(x + (205 + rnd() * 60) * Math.cos(a), y + (215 + rnd() * 70) * Math.sin(a)); c.stroke(); } soft(c, 5, () => { c.fillStyle = '#fff6ee'; heart(c, x, y, 1.22); }); } });
+    const seedM = shiny('#ffd873', { roughness: .3 }), P = o.P2 ; for (let j = 0; j < 9; j++) { const y = .16 + j * .143, i = P.findIndex(q => q[1] >= y), rr = P[i][0], sl = Math.atan2(P[i + 2][0] - P[i - 2][0], P[i + 2][1] - P[i - 2][1]), n = Math.max(4, Math.round(rr * 2 * PI / .215)); for (let k = 0; k < n; k++) { const a = (k + (j % 2) * .5) / n * 2 * PI + .06, z = Math.cos(a); if (Math.abs(z * rr) < .035) continue; const q = blob(z > 0 ? o.front : o.back, seedM, rr * Math.sin(a), y, rr * z, .02, .032, .013); q.rotation.set(sl, a, 0, 'YXZ'); q.castShadow = false; } }
+    const lm = std('#3d9447', .45, { side: 2 }); for (let k = 0; k < 9; k++) { const a = (k + .5) / 9 * 2 * PI, h = Math.cos(a) > 0 ? o.front : o.back, l = add(h, leafG, lm, .05 * Math.sin(a), 1.4, .05 * Math.cos(a)); l.scale.set(.95, .92 + .12 * (k % 2), 1); l.rotation.set(1.42 + .12 * (k % 3), a, 0, 'YXZ'); } const st = add(o.back, new T.CylinderGeometry(.028, .04, .24, 12), std('#5a9a4a', .6), 0, 1.5, 0); st.rotation.z = -.2;
+    smiley(o.back, [0, .93, -4], [4.02, 4.02, 4.02], 1.15); things.berry = { g: o.g, slip: [0, 2.12, .5], open: o.open }; }
+
+  // ---------- peach ----------
+  { const prof = [[0, 0], [.22, .015], [.56, .2], [.77, .58], [.77, .92], [.6, 1.22], [.32, 1.38], [.1, 1.36], [.03, 1.33]], TURN = .45, NS = 6, fuzz = canvasTex(512, 512, (c, w) => { c.fillStyle = '#ff9f63'; c.fillRect(0, 0, w, w); for (let i = 0; i < 46; i++) { const R0 = 50 + rnd() * 90, x = R0 + rnd() * (w - 2 * R0), y = R0 + rnd() * (w - 2 * R0), g = c.createRadialGradient(x, y, 0, x, y, R0), q = i % 4 ? '232,40,72' : '255,196,96'; g.addColorStop(0, `rgba(${q},.32)`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(x - R0, y - R0, 2 * R0, 2 * R0); } });
+    const cleft = th => { let d = (th - 1.12) % (2 * PI); if (d > PI) d -= 2 * PI; if (d < -PI) d += 2 * PI; return Math.exp(-((d / .13) ** 2)) + .5 * Math.exp(-((d / .4) ** 2)); };
+    const o = peeler({ prof, n: NS, curl: 3.1, hold: .37, turn: TURN, bump: (k, i, j, h) => -.05 * cleft((k + j / 14) / NS * 2 * PI + TURN) * Math.min(1, h * 1.8), skin: sss(new T.MeshPhysicalMaterial({ map: fuzz, roughness: .55, clearcoat: .35, clearcoatRoughness: .4, envMapIntensity: .6 }), '#ff7a5c', .45), pith: sss(std('#ffe2b4', .8, { side: T.BackSide }), '#ffb070', .35), cap() { const c = new T.Group(), s = add(c, new T.CylinderGeometry(.035, .045, .2, 12), std('#7a5230', .9), 0, .08, 0); s.rotation.z = -.15; for (const [a, k] of [[1.1, 1], [-1.0, .8]]) { const l = add(c, leafG, std('#4c9a4c', .42, { side: 2 }), 0, .1, 0); l.scale.setScalar(k * 1.1); l.rotation.set(1.12, a, 0, 'YXZ'); } return c; } });
+    const q = new T.LatheGeometry(new T.CatmullRomCurve3([...prof.slice(0, 7).map(([a, y]) => new T.Vector3(a * .89, .07 + y * .92, 0)), new T.Vector3(.09, 1.32, 0), new T.Vector3(0, 1.3, 0)]).getPoints(60).map(v => new T.Vector2(Math.max(0, v.x), v.y)), 120), v = q.attributes.position; for (let i = 0; i < v.count; i++) { const x = v.getX(i), z = v.getZ(i), k = 1 - .05 * cleft(Math.atan2(z, x)); v.setXYZ(i, x * k, v.getY(i), z * k); } q.computeVertexNormals(); const jf = fibres(800, '240,110,40'); add(o.g, q, sss(shiny('#ffc266', { map: jf, roughness: .26, clearcoatRoughness: .12 }), '#ff9a3c', .6));
+    smiley(o.g, [0, .72, 0], [.69, .64, .69], 1.35, .04, .12); things.peach = { g: o.g, slip: [0, 2.05, .5], open(p) { o.shape(p); o.g.scale.setScalar(1 - .14 * p); } }; }
+
+  // ---------- kiwi ----------
+  { const prof = Array.from({ length: 11 }, (_, i) => { const a = i / 10 * PI; return [.63 * Math.pow(Math.sin(a), .92), .76 * (1 - Math.cos(a))]; }), hair = fibres(3400, '60,44,14');
+    const o = split({ prof, mid: .76, wide: .69, soak: '#c8ee6a', skin: sss(std('#8a7a3e', .85, { map: hair, bumpMap: hair, bumpScale: .012 }), '#c98a3c', .3), bump: (x, y, z) => .008 * Math.sin(x * 19 + y * 7) * Math.sin(z * 17 - y * 9), draw(c, at, out, U) { c.fillStyle = '#6d8f22'; c.fillRect(0, 0, 1024, 1024); for (const [k, q] of [[.955, '#86b02c'], [.88, '#9cc63a'], [.72, '#aed24c'], [.52, '#c6e070']]) soft(c, 12, () => { c.fillStyle = q; out(k); c.fill(); }); const [x, y] = at(0, .76); c.lineCap = 'round'; for (let i = 0; i < 110; i++) { const a = i / 110 * 2 * PI + rnd() * .03, e = .86 + rnd() * .08; c.strokeStyle = i % 2 ? 'rgba(240,250,190,.42)' : 'rgba(84,120,20,.3)'; c.lineWidth = 2 + rnd() * 4; c.beginPath(); c.moveTo(x + .2 * U * Math.cos(a), y + .27 * U * Math.sin(a)); c.lineTo(x + .63 * U * e * Math.cos(a), y + .76 * U * e * Math.sin(a)); c.stroke(); } c.fillStyle = '#21190d'; for (let i = 0; i < 44; i++) { const a = i / 44 * 2 * PI, k = i % 2 ? 1 : 1.2; c.save(); c.translate(x + .315 * U * k * Math.cos(a), y + .4 * U * k * Math.sin(a)); c.rotate(Math.atan2(.4 * Math.sin(a), .315 * Math.cos(a))); c.beginPath(); c.ellipse(0, 0, 13, 6.5, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(4, -2, 1.9, 0, 7); c.fill(); c.fillStyle = '#21190d'; c.restore(); } soft(c, 7, () => { c.fillStyle = '#f8f5d6'; c.beginPath(); c.ellipse(x, y, .235 * U, .3 * U, 0, 0, 7); c.fill(); }); } });
+    for (const h of [o.back, o.front]) blob(h, std('#5f4522', .95), 0, 1.51, h === o.front ? .03 : -.03, .06, .03, .035); smiley(o.back, [0, .78, -4], [4.02, 4.02, 4.02], .98); things.kiwi = { g: o.g, slip: [0, 2.2, .5], open: o.open }; }
+
+  // ---------- watermelon ----------
+  { const R = .8, g = new T.Group(); root.add(g); const rind = canvasTex(1024, 512, (c, w, h) => { c.fillStyle = '#58ab55'; c.fillRect(0, 0, w, h); for (let k = 0; k < 9; k++) { const X = (k + .5) / 9 * w, side = s => Array.from({ length: 65 }, (_, i) => { const v = i / 64; return [X + s * (24 + 9 * Math.sin(v * 2 * PI * 5 + k + s) + 6 * Math.sin(v * 2 * PI * 9 + k * 2)) + 9 * Math.sin(v * 2 * PI * 2 + k), v * h]; }); c.fillStyle = '#1f6135'; c.beginPath(); side(1).forEach(q => c.lineTo(...q)); side(-1).reverse().forEach(q => c.lineTo(...q)); c.fill(); } });
+    const skin = sss(shiny('#ffffff', { map: rind, roughness: .22 }), '#7fe07a', .25), flesh = canvasTex(1024, 1024, (c, w) => { const m = w / 2; c.fillStyle = '#1f6135'; c.fillRect(0, 0, w, w); for (const [k, q, b] of [[.985, '#4f9f50', 2], [.955, '#cfe6a4', 4], [.925, '#f7f8dc', 5], [.88, '#ff9d98', 8], [.83, '#f7485a', 10], [.5, '#fb5f6c', 40]]) soft(c, b, () => { c.fillStyle = q; c.beginPath(); c.arc(m, m, m * k, 0, 7); c.fill(); }); for (let i = 0; i < 900; i++) { const a = rnd() * 7, q = m * .8 * Math.sqrt(rnd()); c.fillStyle = i % 2 ? 'rgba(255,190,180,.35)' : 'rgba(200,20,50,.16)'; c.beginPath(); c.arc(m + q * Math.cos(a), m + q * Math.sin(a), 2 + rnd() * 5, 0, 7); c.fill(); } for (const [n, k, off] of [[13, .66, 0], [8, .42, .3]]) for (let i = 0; i < n; i++) { const a = i / n * 2 * PI + off; c.save(); c.translate(m + m * k * Math.cos(a), m + m * k * Math.sin(a)); c.rotate(a); c.fillStyle = '#24130f'; c.beginPath(); c.ellipse(0, 0, 21, 12, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.65)'; c.beginPath(); c.ellipse(-6, -4, 5, 2.6, 0, 0, 7); c.fill(); c.restore(); } });
+    const cut = sss(new T.MeshPhysicalMaterial({ map: flesh, side: 2, roughness: .25, clearcoat: .8, clearcoatRoughness: .15, envMapIntensity: .5 }), '#ff7a7a', .35), disc = new T.CircleGeometry(R * .999, 96);
+    add(g, new T.SphereGeometry(R, 96, 40, 0, 2 * PI, PI / 2, PI / 2), skin, 0, R, 0); add(g, disc, cut, 0, R - .001, 0).rotation.x = -PI / 2;
+    const lid = new T.Group(); lid.position.set(0, R, -R); g.add(lid); add(lid, new T.SphereGeometry(R, 96, 40, 0, 2 * PI, 0, PI / 2), skin, 0, 0, R); add(lid, disc, cut, 0, .001, R).rotation.x = PI / 2;
+    const tw = Array.from({ length: 34 }, (_, i) => { const t = i / 33, a = t * 9; return new T.Vector3(.02 + t * .1 + .05 * Math.sin(a) * t, R - .02 + .16 * Math.min(1, t * 2) + .05 * t * Math.cos(a), R + .05 * Math.cos(a) * t); }); add(lid, new T.TubeGeometry(new T.CatmullRomCurve3(tw), 70, .021, 10), std('#4f8a3a', .6));
+    smiley(g, [0, R, 0], [R, R, R], 1.5, -.36); things.melon = { g, slip: [0, 2.3, .55], open(p) { const e = p * p * (3 - 2 * p); lid.rotation.x = -1.72 * e; g.scale.setScalar(1 - .2 * e); g.position.z = .22 * e; } }; }
+
+  // ---------- state ----------
+  let cur, p = 0, goal = 0, open = false, down = null, base = 0, slipK = 0, auto = false, enter = 1, spin = 0, spinTo = 0, t = 0, peek = 0;
+  function pick(i) { cur = CARDS[i]; p = goal = slipK = spinTo = 0; open = auto = false; enter = 0; writeSlip(cur); for (const c of CARDS) things[c.id].g.visible = c === cur;
+    document.body.classList.remove('open'); plinth.color.copy(col(cur.bg)); bitT = 9; for (const b of bits) b.m.visible = false;
+    table.material.color.set(cur.bg).multiplyScalar(.12); touch.material.color.set(cur.ink); document.documentElement.style.setProperty('--bg', cur.bg); document.documentElement.style.setProperty('--ink', cur.ink); $('hi').textContent = cur.ask; say(cur.how); if (pick.ready) fit(); $('go').textContent = 'Open'; $('gl').setAttribute('aria-label', 'A 3D ' + cur.label.toLowerCase()); [...$('pick').children].forEach((b, k) => b.setAttribute('aria-pressed', k === i)); }
+  function done() { if (open) return; open = true; document.body.classList.add('open'); burst(); buzz(18); goal = 1; $('hi').textContent = cur.en; say(cur.zh); $('gl').setAttribute('aria-label', `${cur.label}, open. The note reads: ${cur.en}. ${cur.zh}`); $('go').textContent = 'Close'; [523, 659, 784, 1047].forEach((f, i) => sound.note(f, i * .1)); }
+  $('pick').innerHTML = CARDS.map(c => `<button type="button" id="p-${c.id}"><svg viewBox="0 0 32 32" aria-hidden="true">${ART[c.id](...TINT[c.id])}</svg><span>${c.label}</span></button>`).join(''); [...$('pick').children].forEach((b, i) => b.onclick = () => { sound.wake(); pick(i); });
+  $('go').onclick = () => { sound.wake(); open ? pick(CARDS.indexOf(cur)) : auto = true; };
+  const load = () => pick(Math.max(0, CARDS.findIndex(c => c.id === location.hash.slice(1)))); addEventListener('hashchange', load);
+  const el = $('gl'), at = pointer(cam, .9);
+  el.addEventListener('pointerdown', e => { if (!e.isPrimary) return; sound.wake(); try { el.setPointerCapture(e.pointerId); } catch (_) {} down = at(e); base = p; auto = false; });
+  el.addEventListener('pointermove', e => { if (!e.isPrimary) return; const q = at(e); if (!down) return; const dx = q[0] - down[0], dy = q[1] - down[1]; if (open) { spinTo = clamp(spinTo + dx * .5, -.7, .7); down = q; return; }
+    goal = clamp(base + (cur.up ? Math.max(dy, Math.abs(dx) * .6) * .75 : cur.side ? Math.abs(dx) * .75 : Math.max(-dy, Math.abs(dx) * .6) * .62)); if (goal > .6) done(); });
+  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { down = null; if (!open) goal = goal > .45 ? goal : 0; });
+
+  const fit = () => { const k = { orange: 3.0, lychee: 3.0, banana: 2.75, avocado: 2.95, berry: 2.9, peach: 3.0, kiwi: 2.95, melon: 2.8 }[cur.id]; place(gl, cam, 3.5, k, 1.24, .16); }, tune = pace(gl, fit); addEventListener('resize', fit);
+  function step(dt) { t += dt; const e = 1 - Math.exp(-dt * 10); enter += (1 - enter) * (1 - Math.exp(-dt * 7)); root.position.y = 0; root.scale.setScalar(.82 + .18 * enter); spin += (spinTo - spin) * e; root.rotation.y = spin + (1 - enter) * .7;
+    if (auto && !open) { goal = Math.min(1, goal + dt * .75); if (goal >= .85) done(); }
+    const was = p; p += (goal - p) * (open ? 1 - Math.exp(-dt * 6) : e); if (open && 1 - p < .004) p = 1; sound.rub(down ? Math.abs(p - was) * 4 : 0, 2200); flutter(dt); { const b = !calm && t % 3.6 < .13 ? .12 : 1; for (const q of smiles) { q.userData.h = q.userData.h || q.scale.y; q.scale.y = q.userData.h * b; } } plate.rotation.y = root.rotation.y;
+    // while it waits, the skin lifts a little to show where to pull
+    peek += ((down || open || auto || calm ? 0 : .085 * Math.pow(Math.max(0, Math.sin(t * 1.5)), 2)) - peek) * e; things[cur.id].open(Math.min(1, p + peek), t);
+    const sl = things[cur.id].slip; slipK += ((open && p > .7 ? 1 : 0) - slipK) * (1 - Math.exp(-dt * 5)); slip.visible = !!sl && slipK > .01; if (sl) { const k = slipK; slip.position.set(sl[0], .7 + (sl[1] - .7) * k, sl[2] * k); slip.rotation.set(-.1 - (1 - k) * .9, Math.sin(t * .9) * .05, .035 * Math.sin(t * .7) + (1 - k) * .4); slip.scale.setScalar(.15 + .85 * k); }
+  }
+  let last = performance.now(); function frame(n) { requestAnimationFrame(frame); tune(n - last); step(Math.min(.05, (n - last) / 1000)); last = n; gl.render(scene, cam); }
+  window.toy = { step, state: () => ({ id: cur.id, p, open }), render: () => gl.render(scene, cam), pick }; load(); pick.ready = true; fit(); step(.01); requestAnimationFrame(frame);
+}
+start(boot, ['400 40px "Caveat Brush"', '500 40px Figtree', '700 17px Figtree'], ['400 80px "Ma Shan Zheng"', CARDS.map(c => c.zh).join('')]);
+}
+</script>
+</body>
+</html>

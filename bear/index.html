@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>You melt my heart</title>
+<meta name="claude:search" content="A playable 3D Christmas card. A small polar bear in a red hat and scarf is frozen inside a block of ice; you rub with a finger to melt the ice, it slowly refreezes if you stop, and the freed bear holds up a note. Teal background with clear refracting ice. Also an interactive greeting card, ice melting toy or thaw the polar bear game.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../lib/fonts.css">
+<style>
+:root{color-scheme:light;--bg:#1f7382;--cream:#fff3e2;--glass:rgba(6,58,70,.3)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;position:fixed;inset:0;background:var(--bg);color:var(--cream);font:500 17px/1.4 Figtree,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+header{position:fixed;inset:calc(max(16px,3vh) + env(safe-area-inset-top,0px)) 16px auto;text-align:center;pointer-events:none;z-index:1}
+h1{font:800 clamp(28px,5.2vmin,44px)/1.08 Grandstander,"PingFang SC","Microsoft YaHei",sans-serif;text-wrap:balance;margin:0 0 10px}
+#say,#go{background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.07) 48%,rgba(255,255,255,.16)),var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 1px 1.5px 1px rgba(255,255,255,.5),inset -1px -1.5px 1px rgba(255,255,255,.22),0 10px 28px rgba(0,0,0,.16)}
+#say:empty{visibility:hidden}
+#say{margin:0;display:inline-block;max-width:40ch;padding:6px 18px;font-size:16px;border-radius:20px}
+footer{position:fixed;z-index:1;inset:auto 10px max(16px,env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#go{pointer-events:auto;border-radius:26px;min-height:52px;padding:0 28px;font-weight:700;transition:transform .2s}
+#go:active{transform:scale(.96)}
+@media (orientation:landscape) and (max-height:499px){header{inset:0 auto 0 max(20px,env(safe-area-inset-left,0px));width:36%;display:flex;flex-direction:column;justify-content:center;text-align:left;padding-bottom:64px}#say{align-self:flex-start}footer{inset:auto auto 14px max(20px,env(safe-area-inset-left,0px));text-align:left}}
+</style>
+<header><h1 id="hi">What’s in the ice?</h1><p id="say" aria-live="polite">Filling the ice tray</p></header>
+<canvas id="gl" role="img" aria-label="A block of ice with something frozen inside"></canvas>
+<footer><button id="go" type="button">Melt it for me</button></footer>
+
+<script src="../lib/three.min.js"></script>
+<script>
+{
+// ---- Edit your cards. A link ending in #alex opens the "alex" card. ----
+const FROM = 'Winnie';
+const CARDS = {
+  you:  { name: 'you',  note: ['You melt my heart', 'Merry Christmas!'] },
+  alex: { name: 'Alex', note: ['This is a sample note', 'Merry Christmas!'] }
+};
+// ------------------------------------------------------------------------
+// ---------- shared helpers: renderer, light, materials, sound ----------
+const $ = i => document.getElementById(i), T = THREE, calm = matchMedia('(prefers-reduced-motion:reduce)').matches, PI = Math.PI;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), say = t => { if ($('say').textContent !== t) $('say').textContent = t; };
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, col = h => new T.Color(h).convertSRGBToLinear();
+function stage3d(fov) {
+  const gl = new T.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true }); gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.outputEncoding = T.sRGBEncoding; gl.toneMapping = T.ACESFilmicToneMapping; gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(fov, 1, .1, 80), box = new T.Scene(); box.background = new T.Color('#5b4444');
+  const lamp = (x, y, z, w, h, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k * .95), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); box.add(m); }; lamp(-5, 5, 4, 4, 4, 7); lamp(6, 2, 3, 2, 6, 3); lamp(0, 6, -4, 8, 2, 3); lamp(2.4, 3, 6, .4, 5, 5);
+  scene.environment = new T.PMREMGenerator(gl).fromScene(box, .03).texture; scene.add(new T.HemisphereLight('#dfeaff', '#a5563a', .28));
+  const sun = new T.DirectionalLight('#fff0d8', 1.2); sun.position.set(-3.4, 6.5, 5); sun.target.position.y = .8; sun.castShadow = true; sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048); Object.assign(sun.shadow.camera, { left: -3.4, right: 3.4, top: 3.4, bottom: -3.4, near: 1, far: 18 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .015; sun.shadow.radius = 5; scene.add(sun, sun.target);
+  const table = new T.Mesh(new T.PlaneGeometry(40, 40), new T.ShadowMaterial({ color: '#2a0410', opacity: .34 })); table.rotation.x = -PI / 2; table.receiveShadow = true; scene.add(table);
+  const std = (h, r = .7, o = {}) => new T.MeshStandardMaterial({ color: col(h), roughness: r, envMapIntensity: .55, ...o }), shiny = (h, o = {}) => new T.MeshPhysicalMaterial({ color: col(h), roughness: .25, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .8, ...o });
+  const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  const add = (g, geo, m, x = 0, y = 0, z = 0) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; }, ball = new T.SphereGeometry(1, 32, 20), blob = (g, m, x, y, z, a, b = a, c = a) => { const q = add(g, ball, m, x, y, z); q.scale.set(a, b, c); return q; };
+  const lathe = (g, p, m) => add(g, new T.LatheGeometry(p.map(q => new T.Vector2(...q)), 96), m);
+  const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.absarc(a, b, r, 0, PI / 2); s.absarc(-a, b, r, PI / 2, PI); s.absarc(-a, -b, r, PI, PI * 1.5); s.absarc(a, -b, r, PI * 1.5, PI * 2); const g = new T.ExtrudeGeometry(s, { depth: d - .02, bevelSize: .01, bevelThickness: .01, bevelSegments: 3, curveSegments: 6 }); g.translate(0, 0, -d / 2 + .01); return g; };
+  const M = { icing: std('#fff8ee', .42), red: shiny('#c81e2b'), green: shiny('#1d7a51'), gold: std('#e2a740', .24, { metalness: 1, envMapIntensity: 1.3 }) };
+  let ac, hiss, f; const sound = { wake() { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() < .1 ? 1 : .3); const s = ac.createBufferSource(); f = ac.createBiquadFilter(); s.buffer = b; s.loop = true; f.type = 'bandpass'; hiss = ac.createGain(); hiss.gain.value = 0; s.connect(f).connect(hiss).connect(ac.destination); s.start(); } ac.resume(); } catch (e) {} },
+    rub(v, hz) { if (hiss) { f.frequency.value = hz; hiss.gain.setTargetAtTime(Math.min(.14, v), ac.currentTime, .04); } }, note(hz, wait = 0, v = .1) { if (!ac) return; const t = ac.currentTime + wait; for (const [k, a, l] of [[1, 1, 1.6], [4.02, .22, .5]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + l); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + l + .1); } } };
+  return { gl, scene, cam, sun, table, std, shiny, canvasTex, add, blob, lathe, slab, M, sound };
+}
+const pointer = (cam, z) => { const ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 0, 1), -z), v = new T.Vector3(); return e => { ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, v) ? [v.x, v.y] : [0, 0]; }; };
+// Fits an object H tall and W wide (centred at height mid) into the free part of the screen: under the header, or beside it on a phone held sideways.
+function place(gl, cam, H, W, mid, rise) {
+  const w = innerWidth, h = innerHeight, side = w > h && h < 500, top = side ? 14 : document.querySelector('header').getBoundingClientRect().bottom + 8, low = side ? 24 : document.querySelector('footer').offsetHeight + 26, left = side ? w * .4 : 0;
+  gl.setSize(w, h, false); cam.aspect = w / h; const tan = Math.tan(cam.fov * PI / 360), rh = h - top - low, rw = w - left, D = Math.max(H * h / rh, W * h / rw) / (2 * tan);
+  cam.position.set(0, mid + D * rise, D); cam.lookAt(0, mid, 0); cam.setViewOffset(w, h, w / 2 - (left + rw / 2), h / 2 - (top + rh / 2), w, h); cam.updateProjectionMatrix();
+}
+// Drops the resolution a step when a phone cannot keep up.
+const pace = (gl, fit) => { let sum = 0, n = 0; return ms => { if (document.hidden || ms > 250) return; sum += ms; if (++n < 45) return; const r = gl.getPixelRatio(); if (sum / n > 23 && r > 1) { gl.setPixelRatio(Math.max(1, r - .35)); fit(); } sum = n = 0; }; };
+// The headline settles in softly whenever it changes.
+const lift = () => { const h = $('hi'); if (!calm && h.animate) h.animate([{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }); };
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+function start(boot, fonts, zh) { const all = fonts.map(f => document.fonts.load(f)); if (zh) all.push(document.fonts.load(...zh)); if (!window.THREE) return say('The 3D library did not load. Check your connection and reload.'); Promise.race([Promise.all(all), new Promise(r => setTimeout(r, 2500))]).catch(() => {}).then(() => { try { boot(); } catch (e) { console.error(e); say('This card needs WebGL. Try opening it in Chrome or Safari.'); } }); }
+
+
+function boot() {
+  const { gl, scene, cam, add, blob, slab, M, std, shiny, canvasTex, sound, table } = stage3d(24), BG = '#0e414d'; table.material.color.set('#04222b'); table.material.opacity = .42; table.material.depthWrite = false;
+  gl.setClearColor(new T.Color(BG), 1);
+  // studio backdrop: a soft pool of light behind the bear, with fine grain so it stays smooth
+  scene.background = canvasTex(512, 512, (c, w, h) => { const g = c.createRadialGradient(256, 285, 20, 256, 285, 390); g.addColorStop(0, '#58a9b3'); g.addColorStop(.42, '#4b929c'); g.addColorStop(1, '#2a6b78'); c.fillStyle = g; c.fillRect(0, 0, w, h); const im = c.getImageData(0, 0, w, h), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 4; d[i] += n; d[i + 1] += n; d[i + 2] += n; } c.putImageData(im, 0, 0); });
+  const spin = new T.Group(); scene.add(spin);
+
+  // ---------- polar bear: matte like the gingerbread man, with the same bead eyes, blush, piped smile and icing ----------
+  const pal = new T.Group(); pal.position.y = .2; spin.add(pal);
+  const plush = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 3200; i++) { c.fillStyle = rnd() < .5 ? 'rgba(150,105,60,.09)' : 'rgba(255,255,255,.4)'; c.beginPath(); c.arc(rnd() * w, rnd() * h, .8 + rnd() * 3, 0, 7); c.fill(); } }); plush.repeat.set(1.6, 1.6);
+  const fur = std('#eadcc6', .88, { map: plush, bumpMap: plush, bumpScale: .007 }), belly = std('#fbf1de', .85, { map: plush, bumpMap: plush, bumpScale: .006 }), pad = std('#8a4f38', .8), wool = std('#c01f2c', .92, { bumpMap: plush, bumpScale: .01 }), eyeM = shiny('#2a1712'), blush = std('#e2776a', .8);
+  const pipe = (g, pts, r, m = M.icing) => add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p))), pts.length * 6, r, 10), m);
+  const egg = pts => new T.LatheGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p, 0))).getPoints(60).map(v => new T.Vector2(Math.max(0, v.x), v.y)), 80);
+  add(pal, egg([[0, .04], [.32, .05], [.53, .2], [.57, .45], [.49, .74], [.36, .92], [0, .98]]), fur).scale.z = .92; blob(pal, fur, 0, .3, -.54, .12); // body and tail
+  { const m = add(pal, egg([[0, .12], [.24, .14], [.4, .28], [.42, .46], [.34, .68], [0, .84]]), belly, 0, 0, .17); m.scale.z = .9; }
+  const head = new T.Group(); head.position.y = 1.24; pal.add(head);
+  blob(head, fur, 0, 0, 0, .53, .44, .45); blob(head, belly, 0, -.12, .36, .2, .145, .16);
+  for (const k of [-1, 1]) { blob(head, fur, k * .4, .3, -.04, .15, .15, .09); blob(head, blush, k * .405, .3, .035, .085, .085, .03); }
+  const eyes = [-1, 1].map(k => { const e = new T.Group(); e.position.set(k * .19, .035, .415); e.rotation.y = k * .3; head.add(e); blob(e, eyeM, 0, 0, 0, .046, .058, .026); blob(e, M.icing, -.014, .02, .022, .014, .014, .009); return e; });
+  for (const k of [-1, 1]) { const q = blob(head, blush, k * .33, -.075, .345, .06, .04, .014); q.rotation.y = k * .75; }
+  blob(head, eyeM, 0, -.045, .515, .062, .042, .034); pipe(head, Array.from({ length: 9 }, (_, i) => { const a = PI * (1.14 + .72 * i / 8); return [.08 * Math.cos(a), -.12 + .06 * Math.sin(a), .53 - .02 * Math.abs(Math.cos(a))]; }), .0115, eyeM).castShadow = false;
+  for (const k of [-1, 1]) { blob(pal, fur, k * .31, .17, .37, .185, .17, .19); blob(pal, pad, k * .31, .145, .545, .082, .064, .022); for (const t of [-1, 0, 1]) blob(pal, pad, k * .31 + t * .072, t ? .247 : .276, .515, .027, .029, .02); }
+  const arms = [-1, 1].map(k => { const a = new T.Group(); a.position.set(k * .43, .84, .04); pal.add(a); blob(a, fur, k * .02, -.2, 0, .135, .27, .145); blob(a, fur, k * .02, -.38, .01, .13, .13, .135); a.k = k;
+    pipe(a, Array.from({ length: 25 }, (_, i) => { const t = i / 24 * 2 * PI; return [k * .02 + .138 * Math.cos(t), -.27 + (i % 2 ? .02 : -.02), .15 * Math.sin(t)]; }), .013); return a; }); // icing cuffs
+  { const q = add(pal, new T.TorusGeometry(.36, .1, 18, 70), wool, 0, .9, .02); q.rotation.x = PI / 2 + .05; q.scale.set(1.06, .98, .86); // scarf with iced stripes
+    for (const [x, r, l] of [[.2, .16, .4], [.3, .46, .28]]) { const e = add(pal, slab(.17, l, .07, .03), wool, x + .02, .84 - l / 2, .47); e.rotation.set(-.12, .35, r); for (const y of [-l * .34, -l * .16]) add(e, slab(.19, .036, .1, .01), M.icing, 0, y, 0).castShadow = false; }
+    const pts = [[0, 0, 0], [0, .14, 0], [.05, .27, 0], [.17, .34, .01], [.3, .29, .03]].map(p => new T.Vector3(...p)), cv = new T.CatmullRomCurve3(pts), hg = new T.TubeGeometry(cv, 40, 1, 30), P = hg.attributes.position, c = new T.Vector3(), v = new T.Vector3();
+    for (let i = 0; i <= 40; i++) { cv.getPointAt(i / 40, c); const r = .35 * Math.pow(1 - i / 40 * .86, .9); for (let j = 0; j <= 30; j++) { const n = i * 31 + j; v.fromBufferAttribute(P, n).sub(c).multiplyScalar(r).add(c); P.setXYZ(n, v.x, v.y, v.z); } } hg.computeVertexNormals();
+    const hat = new T.Group(); hat.position.set(.02, 1.635, -.03); hat.scale.setScalar(.8); hat.rotation.z = -.1; pal.add(hat); add(hat, hg, wool); for (let i = 0; i < 17; i++) { const a = i / 17 * 2 * PI; blob(hat, M.icing, .32 * Math.cos(a), .0 + (i % 2) * .012, .32 * Math.sin(a), .083, .078, .083); } blob(hat, M.icing, .33, .26, .03, .1); // brim piped like the roofs
+    const bell = new T.Group(); bell.position.set(-.04, .79, .5); pal.add(bell); blob(bell, M.gold, 0, 0, 0, .075); const lip = add(bell, new T.TorusGeometry(.076, .008, 8, 40), M.gold); lip.rotation.x = PI / 2; blob(bell, eyeM, 0, -.036, .064, .008, .028, .012); }
+  // the note it hands over
+  const labT = canvasTex(1024, 768, () => {}), sign = new T.Group(); sign.position.set(0, .5, .74); pal.add(sign);
+  { const g = new T.PlaneGeometry(1.36, 1.02, 24, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, -.1 * p.getX(i) ** 2); g.computeVertexNormals(); add(sign, g, std('#ffffff', .85, { map: labT })); add(sign, g, std('#efe0c4', .9, { side: T.BackSide })); }
+  function label() { const c = labT.image.getContext('2d'), SERIF = '"Indie Flower","Ma Shan Zheng","Kaiti SC",KaiTi,cursive', SCRIPT = SERIF, PEN = SERIF, f = (t, y, s, col, HD = SERIF) => { c.font = `400 ${s}px ${HD}`; s *= Math.min(1, 880 / c.measureText(t).width); c.font = `400 ${s}px ${HD}`; c.fillStyle = c.strokeStyle = col; c.fillText(t, 512, y); c.lineJoin = 'round'; c.lineWidth = s * .062; c.strokeText(t, 512, y); };
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fdf5e4'; c.fillRect(0, 0, 1024, 768); for (let i = 0; i < 2600; i++) { c.fillStyle = i % 2 ? 'rgba(150,110,60,.05)' : 'rgba(255,255,255,.35)'; c.fillRect(rnd() * 1024, rnd() * 768, 2 + rnd() * 5, 1.5); } // cotton paper grain, then a stitched red frame, holly and heart
+    c.lineCap = c.lineJoin = 'round'; const j = a => (rnd() - .5) * a, pencil = (pts, col, w, n = 3, a = 7) => { c.strokeStyle = col; c.lineWidth = w; c.globalAlpha = .6; for (let k = 0; k < n; k++) { c.beginPath(); pts.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](x + j(a), y + j(a))); c.stroke(); } c.globalAlpha = 1; };
+    c.strokeStyle = '#c81e2b'; c.lineWidth = 7; c.setLineDash([20, 15]); c.strokeRect(30, 30, 964, 708); c.setLineDash([]);
+    for (const [r, x, y] of [[-.5, 150, 628], [-2.5, 134, 628]]) { const at = (u, v) => [x + u * Math.cos(r) - v * Math.sin(r), y + u * Math.sin(r) + v * Math.cos(r)], leaf = s => Array.from({ length: 11 }, (_, i) => at(i * 8, s * (24 * Math.sin(i / 10 * PI) + (i % 2 ? 5 : 0)))); pencil(leaf(1), '#1d7a51', 4, 2, 3); pencil(leaf(-1), '#1d7a51', 4, 2, 3); for (let i = 1; i < 9; i++) pencil([at(i * 8, -15 * Math.sin(i / 9 * PI)), at(i * 8 + 5, 15 * Math.sin(i / 9 * PI))], '#4f9f78', 3, 1, 3); }
+    for (const [x, y] of [[132, 642], [156, 646], [143, 664]]) pencil(Array.from({ length: 26 }, (_, i) => [x + (11 - i * .35) * Math.cos(i), y + (11 - i * .35) * Math.sin(i)]), '#9c1a2b', 4, 1, 2);
+    { const heart = k => Array.from({ length: 31 }, (_, i) => { const a = i / 30 * 2 * PI; return [880 + k * 16 * Math.sin(a) ** 3, 640 - k * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))]; }); pencil(heart(2.5), '#9c1a2b', 4, 3, 4); for (const k of [1.9, 1.3, .7]) pencil(heart(k), '#c2505c', 4, 1, 5); }
+    const [first, ...rest] = card.note, w = first.split(' '); let cut = w.length, short = Infinity; // the main line breaks into two even halves
+    if (first.length > 10) for (let i = 1; i < w.length; i++) { const l = Math.max(w.slice(0, i).join(' ').length, w.slice(i).join(' ').length); if (l < short) { short = l; cut = i; } }
+    const rows = [w.slice(0, cut).join(' '), w.slice(cut).join(' ')].filter(Boolean).map(t => [t, 164, 150, '#c81e2b', SCRIPT]); for (const t of rest) rows.push([t, 122, 84, '#2b2a3a']); rows.push([FROM, 112, 84, '#c81e2b', PEN]);
+    const all = rows.reduce((s, r) => s + r[1], 0), k = Math.min(1, 640 / all); let y = 384 - all * k / 2; for (const [t, h, s, col, face] of rows) { f(t, y + h * k / 2, s * k, col, face); y += h * k; } labT.needsUpdate = true; }
+
+  // ---------- rim lights and light scattering under the glossy surface ----------
+  { const rim = (h, k, x, y, z) => { const l = new T.DirectionalLight(h, k); l.position.set(x, y, z); scene.add(l); }; rim('#bfeaff', .55, 4.5, 3.4, -4.5); rim('#ffc09a', .5, -4.8, 2.4, -3.6); }
+  function glow(m) { const pale = m.color.r + m.color.g + m.color.b > 1.5, sss = { value: pale ? col('#ff9a78') : m.color.clone().lerp(col('#ff5a35'), .45) };
+    m.onBeforeCompile = s => { s.uniforms.sss = sss;
+      s.fragmentShader = 'uniform vec3 sss;\n' + s.fragmentShader.replace('#include <tonemapping_fragment>', `{
+        vec3 E=normalize(vViewPosition),L=directionalLights[0].direction;float nl=dot(normal,L),edge=1.-clamp(dot(normal,E),0.,1.);
+        float bleed=smoothstep(-.6,.1,nl)*(1.-smoothstep(.1,.7,nl)),thru=0.;
+        #if NUM_DIR_LIGHTS > 2
+        thru=pow(clamp(dot(E,-normalize(directionalLights[1].direction+normal*.4)),0.,1.),2.)+pow(clamp(dot(E,-normalize(directionalLights[2].direction+normal*.4)),0.,1.),2.);
+        #endif
+        gl_FragColor.rgb+=sss*(bleed*.13+edge*edge*.08+thru*(.03+.22*edge));}
+        #include <tonemapping_fragment>`); }; }
+  { const seen = new Set(); pal.traverse(q => { const m = q.material; if (!m || m.map === labT || m.side === T.BackSide) return; if (m !== eyeM && m !== M.icing && m !== M.gold && !seen.has(m)) { seen.add(m); glow(m); } }); }
+
+  // ---------- ice ----------
+  const E = [.95, 1.2, .95], CY = 1.21, geo = new T.BufferGeometry(); let outer, inner, melt, V;
+  { const b = new T.BoxGeometry(2, 2, 2, 34, 42, 34), p = b.attributes.position, map = new Map(), id = [], o = [], n = [];
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = `${x.toFixed(3)},${y.toFixed(3)},${z.toFixed(3)}`; if (!map.has(k)) { map.set(k, o.length / 3); const r = .17, q = [x * E[0], y * E[1], z * E[2]], c = q.map((v, j) => clamp(v, -E[j] + r, E[j] - r)), d = q.map((v, j) => v - c[j]), l = Math.hypot(...d) || 1, w = .022 * (Math.sin(x * 4.1 + y * 3) * Math.cos(z * 3.7 - y * 2.2) + .5 * Math.sin(y * 9 + z * 5 + x * 6)); o.push(...c.map((v, j) => v + d[j] / l * (r + w)));
+        const s = Math.hypot(x / 1, z / 1) || 1, h = Math.hypot(x, y, z); n.push(x / h * .7 * 1.0, y / h * 1.12, z / h * .7); } id.push(map.get(k)); }
+    V = o.length / 3; outer = Float32Array.from(o); inner = Float32Array.from(n); melt = new Float32Array(V); geo.setAttribute('position', new T.BufferAttribute(Float32Array.from(o), 3)); geo.setAttribute('melt', new T.BufferAttribute(melt, 1)); geo.setIndex(Array.from(b.index.array, i => id[i])); geo.computeVertexNormals(); }
+  const iu = { back: { value: null }, res: { value: new T.Vector2() }, gone: { value: 0 } };
+  const ice = new T.Mesh(geo, new T.ShaderMaterial({ uniforms: iu, defines: { TAPS: matchMedia('(pointer:coarse)').matches ? 8 : 12 }, transparent: true, vertexShader: 'attribute float melt;varying float m;varying vec3 n,v,p,w;void main(){m=melt;p=position;w=normal;vec4 q=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}',
+    fragmentShader: `uniform sampler2D back;uniform vec2 res;uniform float gone;varying float m;varying vec3 n,v,p,w;
+    float h3(vec3 q){return fract(sin(dot(q,vec3(127.1,311.7,74.7)))*43758.5453);}
+    float ns(vec3 q){vec3 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+    float pane(vec3 r,vec3 d,vec2 s){vec3 u=normalize(cross(d,vec3(0.,1.,0.))),k=cross(u,d);float t=dot(r,d);if(t<=0.)return 0.;vec2 q=vec2(dot(r,u),dot(r,k))/t,e=smoothstep(s,s*.75,abs(q));return e.x*e.y;}
+    void main(){vec2 uv=gl_FragCoord.xy/res;float k=1.-smoothstep(.72,.98,m),fr=(1.-smoothstep(0.,.42,m))*smoothstep(.12,.62,ns(p*3.2)+.35*ns(p*11.));
+      vec3 b=vec3(ns(p*5.),ns(p*5.+7.),0.)-.5;vec3 N=normalize(n+b*.35*k);float asp=res.y/res.x;vec2 of=-N.xy*vec2(asp,1.)*.05*k;float bl=(.0022+.011*fr)*k;vec3 c=vec3(0.);
+      for(int i=0;i<TAPS;i++){float a=float(i)*2.4,r=sqrt(float(i)/float(TAPS-1));c+=texture2D(back,uv+of*(1.+.12*r)+vec2(cos(a)*asp,sin(a))*r*bl).rgb;}c/=float(TAPS);
+      vec3 V=normalize(v);float f=pow(1.-max(dot(N,V),0.),2.4);vec3 r=reflect(-V,N);
+      vec3 ic=c*vec3(.84,.97,1.)+vec3(.05,.075,.085);ic=mix(ic,vec3(.86,.96,.985),fr*.34);
+      float cr=smoothstep(.035,.0,abs(ns(p*1.7+3.)-.5))*smoothstep(.45,.7,ns(p*2.3+9.));ic+=cr*.22*(1.-m);
+      ic+=vec3(.02,.2,.23)*(1.-m)*(.25+.75*smoothstep(-1.2,1.2,p.y))*(.35+.65*f)+vec3(.24,.1,.05)*(1.-m)*smoothstep(.1,1.,-p.x)*f;
+      ic=mix(ic,vec3(.93,.99,1.),f*.62);ic+=pane(r,normalize(vec3(-.8,.75,.65)),vec2(.5,.5))*.5+pane(r,normalize(vec3(1.,.15,.4)),vec2(.18,.6))*.25;
+      gl_FragColor=vec4(mix(texture2D(back,uv).rgb,ic,k),1.-gone);}` })); ice.position.y = CY; ice.castShadow = true; ice.renderOrder = 4; spin.add(ice);
+  const proxy = new T.Mesh(new T.BoxGeometry(E[0] * 2, E[1] * 2, E[2] * 2)); proxy.position.y = CY; proxy.visible = false; spin.add(proxy);
+  let rt; const fit = () => { place(gl, cam, 2.95, 2.75, 1.2, .13); const w = innerWidth, h = innerHeight, d = gl.getPixelRatio(); if (rt) rt.dispose(); rt = gl.capabilities.isWebGL2 ? new T.WebGLMultisampleRenderTarget(Math.floor(w * d), Math.floor(h * d)) : new T.WebGLRenderTarget(Math.floor(w * d), Math.floor(h * d)); rt.texture.encoding = T.sRGBEncoding; iu.back.value = rt.texture; iu.res.value.set(Math.floor(w * d), Math.floor(h * d)); }, tune = pace(gl, fit);
+  // puddle and drips
+  const water = new T.MeshPhysicalMaterial({ color: '#d8f4fb', transparent: true, opacity: .32, roughness: .04, clearcoat: 1, envMapIntensity: 1.6 });
+  const pud = (() => { const s = new T.Shape(); for (let i = 0; i <= 90; i++) { const a = i / 90 * 2 * PI, r = 1.42 + .12 * Math.sin(a * 3 + 1) + .07 * Math.sin(a * 5) + .04 * Math.sin(a * 8 + 2); s[i ? 'lineTo' : 'moveTo'](r * Math.cos(a), r * Math.sin(a) * .95); } const g = new T.ExtrudeGeometry(s, { depth: .004, bevelSize: .05, bevelThickness: .022, bevelSegments: 5 }); g.rotateX(-PI / 2); const m = new T.Mesh(g, water); m.position.y = .002; m.scale.set(.01, 1, .01); scene.add(m); return m; })();
+  const drops = Array.from({ length: 44 }, () => { const m = new T.Mesh(new T.SphereGeometry(1, 14, 10), new T.MeshPhysicalMaterial({ color: '#e6faff', transparent: true, opacity: .75, roughness: .03, clearcoat: 1, envMapIntensity: 1.6 })); m.visible = false; m.renderOrder = 6; m.vy = 0; scene.add(m); return m; });
+
+  // soft contact shadow, so the ice and the bear sit on the ground
+  const contact = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, opacity: .62, map: canvasTex(256, 256, c => { const g = c.createRadialGradient(128, 128, 0, 128, 128, 127); g.addColorStop(0, 'rgba(2,20,28,1)'); g.addColorStop(.5, 'rgba(2,20,28,.62)'); g.addColorStop(1, 'rgba(2,20,28,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); }) }));
+  contact.rotation.x = -PI / 2; contact.position.y = .001; contact.renderOrder = -1; scene.add(contact);
+  // out-of-focus snow drifting behind the bear: fine flakes and a few large soft ones
+  const flake = canvasTex(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.55, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const snow = [[60, .14, .42, .2], [14, .6, .1, .12]].map(([n, size, lit, fall]) => { const pos = new Float32Array(n * 3), tint = new Float32Array(n * 3), g = new T.BufferGeometry(); for (let i = 0; i < n; i++) { pos[i * 3] = (rnd() - .5) * 14; pos[i * 3 + 1] = -4 + rnd() * 9.5; pos[i * 3 + 2] = -7 + rnd() * 5.2; } g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(tint, 3));
+    const m = new T.Points(g, new T.PointsMaterial({ size, map: flake, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true })); m.frustumCulled = false; scene.add(m);
+    return (dt, t) => { for (let i = 0; i < n; i++) { const j = i * 3; if (!calm) { pos[j] += Math.sin(t * .5 + i) * .06 * dt; pos[j + 1] -= fall * (.6 + i % 5 * .2) * dt; if (pos[j + 1] < -4) pos[j + 1] = 5.5; } const k = lit * clamp((pos[j + 1] + 4) / .8) * clamp(5.5 - pos[j + 1]); tint[j] = k * .92; tint[j + 1] = k * .98; tint[j + 2] = k; } g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; }; });
+
+  // ---------- state ----------
+  let card, free, avg = 0, down = null, ndc = { x: 0, y: 0 }, ry = 0, ryTo = 0, auto = 0, t = 0, freeT = 0, dirty = true, best = 0; const ray = new T.Raycaster(), hitL = new T.Vector3(), tmp = new T.Vector3();
+  function reset() { free = false; avg = best = freeT = auto = 0; melt.fill(0); dirty = true; ryTo = ry = .35; iu.gone.value = 0; ice.visible = true; pal.position.y = .2; sign.scale.setScalar(.001); pud.scale.set(.01, 1, .01); $('hi').textContent = card.name === 'you' ? 'What\u2019s in the ice?' : card.name + ', what\u2019s in the ice?'; say('Press and rub to melt it'); lift(); $('go').textContent = 'Melt it for me'; $('gl').setAttribute('aria-label', 'A block of ice with something frozen inside'); }
+  function load() { const k = location.hash.slice(1).toLowerCase(); card = Object.prototype.hasOwnProperty.call(CARDS, k) ? CARDS[k] : CARDS.you; label(); reset(); } addEventListener('hashchange', load);
+  $('go').onclick = () => { sound.wake(); if (free) reset(); else auto = auto || .001; };
+  const el = $('gl'), at = e => ({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 });
+  el.addEventListener('pointerdown', e => { if (!e.isPrimary) return; sound.wake(); try { el.setPointerCapture(e.pointerId); } catch (_) {} down = e.clientX; ndc = at(e); auto = 0; });
+  el.addEventListener('pointermove', e => { if (!e.isPrimary) return; if (down === null) return; ndc = at(e); ryTo += (e.clientX - down) * (free ? .011 : .0035); down = e.clientX; });
+  for (const n of ['pointerup', 'pointercancel']) el.addEventListener(n, () => { down = null; if (!free && avg > .02) say('Keep going, it is freezing again'); });
+
+  function step(dt) {
+    t += dt; const e = 1 - Math.exp(-dt * 9); let hot = false;
+    if (auto && !free) { auto += dt; tmp.set(.62 * Math.sin(auto * 4.2), CY + 1.0 * Math.cos(auto * 1.55), .95).project(cam); ndc = { x: tmp.x, y: tmp.y }; ryTo += dt * 1.1; }
+    ry += (ryTo - ry) * e; spin.rotation.y = ry + (free || calm ? 0 : .05 * Math.sin(t * .6)); spin.updateMatrixWorld(true);
+    if ((down !== null || auto) && !free) { ray.setFromCamera(ndc, cam); const h = ray.intersectObject(proxy)[0]; if (h) { hot = true; hitL.copy(h.point); if (Math.random() < dt * 16) { const d = drops.find(d => !d.visible); if (d) { d.visible = true; d.position.copy(h.point); d.position.x += (Math.random() - .5) * .4; d.position.z += .04; d.scale.set(.02, .028, .02).multiplyScalar(.7 + Math.random() * .8); d.vy = -.1; } } proxy.worldToLocal(hitL); } }
+    if (!free || freeT < 2.2) { const p = geo.attributes.position.array; let sum = 0; for (let i = 0; i < V; i++) { const j = i * 3; let m = melt[i];
+        if (free) m += dt * 1.15; else { if (hot) { const dx = outer[j] - hitL.x, dy = outer[j + 1] - hitL.y, dz = outer[j + 2] - hitL.z, q = dx * dx + dy * dy + dz * dz; if (q < .55) m += dt * 2.7 * Math.exp(-q * 7) + dt * .02; } m -= dt * (hot ? .012 : .045); }
+        m = clamp(m); melt[i] = m; sum += m; const k = m * m * (3 - 2 * m); p[j] = outer[j] + (inner[j] - outer[j]) * k; p[j + 1] = outer[j + 1] + (inner[j + 1] - outer[j + 1]) * k - (free ? freeT * freeT * .25 * k : 0); p[j + 2] = outer[j + 2] + (inner[j + 2] - outer[j + 2]) * k; }
+      if (sum || dirty) { geo.attributes.position.needsUpdate = geo.attributes.melt.needsUpdate = true; geo.computeVertexNormals(); dirty = false; } avg = sum / V; }
+    best = Math.max(best, avg); const ps = .86 * Math.pow(clamp(free ? best : best * 2.2), .5); pud.scale.x += (Math.max(.01, ps) - pud.scale.x) * dt * 2; pud.scale.z = pud.scale.x;
+    if (!free && hot) { sound.rub(.035, 500); if (avg > .035) say(avg > .085 ? 'Almost out' : 'It wants to come out'); } else sound.rub(0, 500);
+    if (!free && avg > .125) { free = true; freeT = 0; auto = 0; down = null; ryTo = Math.round(ry / (2 * PI)) * 2 * PI; $('hi').textContent = 'You melt my heart'; lift(); say('Out at last. Drag to spin it around'); $('go').textContent = 'Freeze it again'; $('gl').setAttribute('aria-label', `A polar bear holding a note. It reads: ${card.note.join('. ')} ${FROM}`); buzz([20, 60, 30]); [523, 659, 784, 1047, 1319].forEach((f, i) => sound.note(f, .25 + i * .1)); }
+    if (free) { freeT += dt; iu.gone.value = clamp((freeT - .7) / .8); ice.visible = freeT < 1.5; const b = Math.min(1, freeT / 1.1); pal.position.y = .2 * (1 - b) + .4 * Math.sin(b * PI) + .01; const sq = .09 * Math.exp(-Math.pow((freeT - 1.18) / .1, 2)); pal.scale.set(1 + sq * .5, 1 - sq, 1 + sq * .5); }
+    { const o = free ? clamp((freeT - 1.35) / .45) : 0, u = 1 - Math.pow(1 - o, 3) * Math.cos(o * 5), wob = calm ? 0 : free ? .045 * Math.sin(t * 2.6) * o : .012 * Math.sin(t * 46) * clamp(avg * 9); // shivers in the ice, waddles once free
+      sign.scale.setScalar(Math.max(.001, u)); sign.visible = o > 0; pal.rotation.z = wob; for (const a of arms) { a.rotation.z = a.k * (.14 + .1 * o + (free && freeT < 1.3 ? 1.3 * Math.sin(Math.min(1, freeT / 1.3) * PI) : 0)); a.rotation.x = -1.02 * u; }
+      const bl = (t % 3.4) < .13 ? .12 : 1; for (const y of eyes) y.scale.y = bl; }
+    for (const s of snow) s(dt, t); contact.scale.setScalar(1.55 - .55 * (free ? clamp(freeT / 1.1) : 0)); contact.material.opacity = .62 * (1 - (free ? .55 * clamp(pal.position.y / .45) : 0));
+    for (const d of drops) if (d.visible) { d.vy -= dt * (d.position.y > 1 ? .7 : 1.6); d.position.y += d.vy * dt; if (d.position.y < .03) d.visible = false; }
+  }
+  function draw() { if (ice.visible) { ice.visible = false; const dv = drops.map(d => d.visible); drops.forEach(d => d.visible = false); gl.setRenderTarget(rt); gl.clear(); gl.render(scene, cam); gl.setRenderTarget(null); ice.visible = true; drops.forEach((d, i) => d.visible = dv[i]); } gl.render(scene, cam); }
+  let last = performance.now(); function frame(n) { requestAnimationFrame(frame); tune(n - last); step(Math.min(.05, (n - last) / 1000)); last = n; draw(); }
+  addEventListener('resize', fit); window.toy = { step, state: () => ({ avg, free, freeT }), render: draw }; load(); fit(); if (document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', () => { label(); fit(); }); step(.01); requestAnimationFrame(frame);
+}
+start(boot, ['800 40px Grandstander', '400 80px "Indie Flower"', '500 17px Figtree', '700 17px Figtree']);
+}
+</script>
+</body>
+</html>

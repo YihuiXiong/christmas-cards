@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gingerbread snow globe</title>
+<meta name="claude:search" content="A playable 3D Christmas card: a snow globe holding a tiny gingerbread town and a gingerbread man. You drag to shake it, the snow swirls, the house windows light up one by one, then you turn it over to read a note on the bottom. Red background, night-blue globe, green base. Also an interactive greeting card, Christmas village or snowglobe toy.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../lib/fonts.css">
+<style>
+:root{color-scheme:light;--bg:#cf2730;--cream:#fff3e2;--glass:rgba(110,8,20,.34)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;overscroll-behavior:none}
+body{margin:0;position:fixed;inset:0;background:radial-gradient(75vmax 75vmax at 50% 56%,#df424a,#cc2831 45%,#981422) var(--bg);color:var(--cream);font:500 17px/1.4 Figtree,"PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#gl{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:grab}
+#gl:active{cursor:grabbing}
+header{position:fixed;inset:calc(max(16px,3vh) + env(safe-area-inset-top,0px)) 16px auto;text-align:center;pointer-events:none;z-index:1}
+h1{font:800 clamp(28px,5.2vmin,44px)/1.08 Grandstander,"PingFang SC","Microsoft YaHei",sans-serif;text-wrap:balance;margin:0 0 10px}
+#say,#go{background:linear-gradient(160deg,rgba(255,255,255,.26),rgba(255,255,255,.07) 48%,rgba(255,255,255,.16)),var(--glass);-webkit-backdrop-filter:blur(18px) saturate(1.8);backdrop-filter:blur(18px) saturate(1.8);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 1px 1.5px 1px rgba(255,255,255,.5),inset -1px -1.5px 1px rgba(255,255,255,.22),0 10px 28px rgba(0,0,0,.16)}
+#say:empty{visibility:hidden}
+#say{margin:0;display:inline-block;max-width:40ch;padding:6px 18px;font-size:16px;border-radius:20px}
+footer{position:fixed;z-index:1;inset:auto 10px max(16px,env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#go{pointer-events:auto;border-radius:26px;min-height:52px;padding:0 28px;font-weight:700;transition:transform .2s}
+#go:active{transform:scale(.96)}
+@media (orientation:landscape) and (max-height:499px){header{inset:0 auto 0 max(20px,env(safe-area-inset-left,0px));width:36%;display:flex;flex-direction:column;justify-content:center;text-align:left;padding-bottom:64px}#say{align-self:flex-start}footer{inset:auto auto 14px max(20px,env(safe-area-inset-left,0px));text-align:left}}
+</style>
+<header><h1 id="hi">A little town for you</h1><p id="say" aria-live="polite">Baking the houses</p></header>
+<canvas id="gl" role="img" aria-label="A snow globe with a gingerbread man standing in a gingerbread town"></canvas>
+<footer><button id="go" type="button">Shake it for me</button></footer>
+
+<script src="../lib/three.min.js"></script>
+<script>
+{
+// ---- Edit your cards. A link ending in #alex opens the "alex" card. ----
+// Each entry in note is one line on the bottom of the globe; keep lines under about 24 characters.
+const CARDS = {
+  you:  { name: 'you',  note: ['You’re my favorite', 'cookie in town', '姜来的日子，都想有你', 'Winnie'] },
+  alex: { name: 'Alex', note: ['You’re my favorite', 'cookie in town', '姜来的日子，都想有你', 'Winnie'] }
+};
+// ------------------------------------------------------------------------
+
+const $ = i => document.getElementById(i), T = THREE, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), PI = Math.PI;
+const say = t => { if ($('say').textContent !== t) $('say').textContent = t; };
+let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+
+// Fits an object H tall and W wide (centred at height mid) into the free part of the screen: under the header, or beside it on a phone held sideways.
+function place(gl, cam, H, W, mid, rise) {
+  const w = innerWidth, h = innerHeight, side = w > h && h < 500, top = side ? 14 : document.querySelector('header').getBoundingClientRect().bottom + 8, low = side ? 24 : document.querySelector('footer').offsetHeight + 26, left = side ? w * .4 : 0;
+  gl.setSize(w, h, false); cam.aspect = w / h; const tan = Math.tan(cam.fov * Math.PI / 360), rh = h - top - low, rw = w - left, D = Math.max(H * h / rh, W * h / rw) / (2 * tan);
+  cam.position.set(0, mid + D * rise, D); cam.lookAt(0, mid, 0); cam.setViewOffset(w, h, w / 2 - (left + rw / 2), h / 2 - (top + rh / 2), w, h); cam.updateProjectionMatrix();
+}
+// Drops the resolution a step when a phone cannot keep up.
+const pace = (gl, fit) => { let sum = 0, n = 0; return ms => { if (document.hidden || ms > 250) return; sum += ms; if (++n < 45) return; const r = gl.getPixelRatio(); if (sum / n > 23 && r > 1) { gl.setPixelRatio(Math.max(1, r - .35)); fit(); } sum = n = 0; }; };
+const buzz = p => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+
+function boot() {
+  // ---------- renderer and light ----------
+  const gl = new T.WebGLRenderer({ canvas: $('gl'), antialias: true, alpha: true });
+  gl.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); gl.outputEncoding = T.sRGBEncoding; gl.toneMapping = T.ACESFilmicToneMapping; gl.toneMappingExposure = 1;
+  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(24, 1, .1, 80), rig = new T.Group(); scene.add(rig); // rig origin = centre of the glass
+  const box = new T.Scene(); box.background = new T.Color('#5b4444');
+  const lamp = (x, y, z, w, h, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k * .95), side: 2 })); m.position.set(x, y, z); m.lookAt(0, 0, 0); box.add(m); };
+  lamp(-5, 5, 4, 4, 4, 7); lamp(6, 2, 3, 2, 6, 3); lamp(0, 6, -4, 8, 2, 3);
+  scene.environment = new T.PMREMGenerator(gl).fromScene(box, .03).texture;
+  scene.add(new T.HemisphereLight('#dfeaff', '#a5563a', .28));
+  const sun = new T.DirectionalLight('#fff0d8', 1.2); sun.position.set(-3.4, 6, 5.4); sun.castShadow = true; sun.shadow.mapSize.setScalar(matchMedia('(pointer:coarse)').matches ? 1024 : 2048);
+  Object.assign(sun.shadow.camera, { left: -2.2, right: 2.2, top: 2.2, bottom: -2.2, near: 1, far: 18 }); sun.shadow.bias = -.0005; sun.shadow.normalBias = .012; sun.shadow.radius = 4; scene.add(sun, sun.target);
+  const glow = new T.PointLight('#ffb45a', 0, 3, 1.5); glow.position.set(0, -.25, .25); rig.add(glow);
+
+  // the same room as the bear: a pool of light and out-of-focus snow
+  const room = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; };
+  const flake = room(64, 64, c => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 31); g.addColorStop(0, 'rgba(255,255,255,.85)'); g.addColorStop(.55, 'rgba(255,255,255,.55)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); });
+  const drift = [[60, .14, .42, .2], [14, .6, .1, .12]].map(([n, size, lit, fall]) => { const pos = new Float32Array(n * 3), tint = new Float32Array(n * 3), g = new T.BufferGeometry(); for (let i = 0; i < n; i++) { pos[i * 3] = (rnd() - .5) * 16; pos[i * 3 + 1] = -4 + rnd() * 10.5; pos[i * 3 + 2] = -7 + rnd() * 5; } g.setAttribute('position', new T.BufferAttribute(pos, 3)); g.setAttribute('color', new T.BufferAttribute(tint, 3));
+    const m = new T.Points(g, new T.PointsMaterial({ size, map: flake, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: true })); m.frustumCulled = false; scene.add(m);
+    return (dt, t) => { for (let i = 0; i < n; i++) { const j = i * 3; if (!calm) { pos[j] += Math.sin(t * .5 + i) * .06 * dt; pos[j + 1] -= fall * (.6 + i % 5 * .2) * dt; if (pos[j + 1] < -4) pos[j + 1] = 6.5; } const k = lit * clamp((pos[j + 1] + 4) / .8) * clamp(6.5 - pos[j + 1]); tint[j] = k; tint[j + 1] = k * .94; tint[j + 2] = k * .92; } g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = true; }; });
+
+  const col = h => new T.Color(h).convertSRGBToLinear();
+  const std = (h, r = .7, o = {}) => new T.MeshStandardMaterial({ color: col(h), roughness: r, envMapIntensity: .55, ...o });
+  const shiny = (h, o = {}) => new T.MeshPhysicalMaterial({ color: col(h), roughness: .25, clearcoat: 1, clearcoatRoughness: .08, envMapIntensity: .8, ...o });
+  const canvasTex = (w, h, f) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; return t; };
+  const crumb = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#fff'; c.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { c.fillStyle = rnd() < .5 ? 'rgba(110,50,10,.13)' : 'rgba(255,235,200,.3)'; c.beginPath(); c.arc(rnd() * w, rnd() * h, .8 + rnd() * 3.4, 0, 7); c.fill(); } });
+  crumb.repeat.set(1.6, 1.6);
+  const M = { cookie: std('#b5642a', .85, { map: crumb, bumpMap: crumb, bumpScale: .006 }), dark: std('#8a4419', .85, { map: crumb }), icing: std('#fff8ee', .42), snow: std('#f4f8fc', .8), red: shiny('#c81e2b'), green: shiny('#1d7a51'), gold: std('#e2a740', .24, { metalness: 1, envMapIntensity: 1.3 }), black: shiny('#2a1712') };
+  const add = (g, geo, m, x = 0, y = 0, z = 0) => { const q = new T.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+  const ball = new T.SphereGeometry(1, 24, 16);
+  const blob = (g, m, x, y, z, a, b = a, c = a) => { const q = add(g, ball, m, x, y, z); q.scale.set(a, b, c); return q; };
+  const pipe = (g, pts, r, m = M.icing, closed = false) => add(g, new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => new T.Vector3(...p)), closed), pts.length * 6, r, 10, closed), m);
+  const drop = new T.LatheGeometry([[0, .1], [.03, .098], [.055, .08], [.068, .05], [.076, .012], [.07, 0], [0, 0]].reverse().map(p => new T.Vector2(...p)), 24);
+  const slab = (w, h, d, r) => { const s = new T.Shape(), a = w / 2 - r, b = h / 2 - r; s.absarc(a, b, r, 0, PI / 2); s.absarc(-a, b, r, PI / 2, PI); s.absarc(-a, -b, r, PI, PI * 1.5); s.absarc(a, -b, r, PI * 1.5, PI * 2); const g = new T.ExtrudeGeometry(s, { depth: d - .02, bevelSize: .01, bevelThickness: .01, bevelSegments: 3, curveSegments: 6 }); g.translate(0, 0, -d / 2 + .01); return g; };
+
+  // ---------- ground ----------
+  const R = 1.5, gy = (x, z) => { const r2 = (x * x + z * z) / 1.69; return -.86 + .17 * (1 - r2) + .025 * Math.sin(x * 5 + 1) * Math.cos(z * 4); };
+  { const p = [], ix = [], A = 72, B = 20; for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const r = j / B * 1.235, a = i / A * 2 * PI, x = r * Math.cos(a), z = r * Math.sin(a); p.push(x, gy(x, z), z); if (j < B && i < A) { const q = j * (A + 1) + i; ix.push(q, q + 1, q + A + 1, q + 1, q + A + 2, q + A + 1); } }
+    const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setIndex(ix); g.computeVertexNormals(); add(rig, g, M.snow).castShadow = false; }
+
+  // ---------- houses ----------
+  const houses = [];
+  function house(x, z, ry, w, h, rise, d, o = {}) {
+    const g = new T.Group(); g.position.set(x, gy(x, z) - .03, z); g.rotation.y = ry; rig.add(g);
+    const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(w / 2, h); s.lineTo(0, h + rise); s.lineTo(-w / 2, h); s.closePath();
+    const eg = new T.ExtrudeGeometry(s, { depth: d, bevelSize: .012, bevelThickness: .012, bevelSegments: 3 }); eg.translate(0, 0, -d / 2); add(g, eg, o.dark ? M.dark : M.cookie);
+    const f = d / 2 + .012, L = Math.hypot(w / 2, rise), th = Math.atan2(rise, w / 2), over = .07;
+    for (const k of [-1, 1]) { // roof, thick as poured icing
+      const q = add(g, slab(L + over, .055, d + .12, .026), o.roof || M.icing); q.position.set(k * (w / 4 + over / 2 * Math.cos(th)), h + rise / 2 - over / 2 * Math.sin(th) + .035, 0); q.rotation.z = -k * th;
+      const n = Math.round(L / .062); // piped beads along the gable
+      for (let i = 0; i <= n; i++) { const t = i / n * 1.1; blob(g, M.icing, k * w / 2 * t, h + rise - rise * t + .005, f + .035, .03, .03, .026); }
+      for (let i = 0; i < 4; i++) { const l = .03 + rnd() * .035; blob(g, o.roof || M.icing, k * (w / 2 + over * Math.cos(th) + .004), h - over * Math.sin(th) - l * .5 + .03, -d / 2 + (i + .5) * d / 4, .02, l, .032); }
+    }
+    for (let i = 0; i < 3; i++) { const q = add(g, drop, [M.red, M.green, M.gold][(i + (o.k || 0)) % 3], 0, h + rise + .045, (i - 1) * d * .36); q.scale.setScalar(.8); }
+    const lit = new T.MeshBasicMaterial({ color: col('#4a2a18') }), wins = o.wins || [[-w * .25, h * .62], [w * .25, h * .62]];
+    for (const [a, b, r] of wins) {
+      if (r) { const c = add(g, new T.CircleGeometry(r, 32), lit, a, b, f + .004); c.castShadow = false; add(g, new T.TorusGeometry(r, .016, 10, 36), M.icing, a, b, f + .006); }
+      else { const c = add(g, new T.PlaneGeometry(.12, .15), lit, a, b, f + .004); c.castShadow = false; pipe(g, [[a - .06, b - .075, f], [a + .06, b - .075, f], [a + .06, b + .075, f], [a - .06, b + .075, f]].flatMap((p, i, q) => { const n = q[(i + 1) % 4]; return [.12, .5, .88].map(t => [p[0] + (n[0] - p[0]) * t, p[1] + (n[1] - p[1]) * t, f + .008]); }), .014, M.icing, true); }
+      const e = r || .07; pipe(g, [[a - e, b, f + .008], [a + e, b, f + .008]], .009); pipe(g, [[a, b - e, f + .008], [a, b + e, f + .008]], .009);
+    }
+    const dw = .075, dh = .2, ds = new T.Shape(); ds.moveTo(-dw, 0); ds.lineTo(dw, 0); ds.lineTo(dw, dh); ds.absarc(0, dh, dw, 0, PI); ds.closePath();
+    add(g, new T.ExtrudeGeometry(ds, { depth: .02, bevelSize: .004, bevelThickness: .004, bevelSegments: 2 }), o.door || M.red, 0, .02, f - .005);
+    pipe(g, [[-dw - .01, .03, f + .01], [-dw - .01, dh * .7, f + .01], [-dw - .008, dh + .02, f + .01], [-dw * .6, dh + .085, f + .01], [0, dh + .108, f + .01], [dw * .6, dh + .085, f + .01], [dw + .008, dh + .02, f + .01], [dw + .01, dh * .7, f + .01], [dw + .01, .03, f + .01]], .014);
+    blob(g, M.gold, dw * .55, .13, f + .026, .011);
+    if (o.chim) { const q = add(g, new T.BoxGeometry(.1, .24, .1), M.dark, w * .27, h + rise * .72, -.04); blob(g, M.icing, q.position.x, q.position.y + .125, -.04, .07, .035, .07); }
+    houses.push({ g, lit, on: 0 });
+  }
+  house(-.72, .0, .42, .56, .4, .3, .42, { chim: 1, k: 1, door: M.green });
+  house(.05, -.58, 0, .56, .82, .42, .44, { dark: 1, k: 2, wins: [[-.14, .5], [.14, .5], [0, .88, .1]] });
+  house(.74, -.06, -.42, .54, .46, .32, .42, { chim: 1, roof: M.icing, door: M.red });
+
+  // ---------- candy canes, gumdrops, present ----------
+  const stripes = canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#fffaf4'; c.fillRect(0, 0, w, h); c.fillStyle = '#c81e2b'; for (let i = -2; i < 6; i++) { c.beginPath(); c.moveTo(i * 64, 0); c.lineTo(i * 64 + 34, 0); c.lineTo(i * 64 + 98, h); c.lineTo(i * 64 + 64, h); c.fill(); } });
+  const caneM = shiny('#ffffff', { map: stripes });
+  const cane = (x, z, s, k) => { const g = new T.Group(), y = gy(x, z) - .03, r = .1, pts = [[0, 0, 0], [0, .2, 0], [0, .4, 0]]; for (let i = 0; i <= 8; i++) { const a = i / 8 * PI * 1.08; pts.push([k * (r - r * Math.cos(a)), .42 + r * Math.sin(a), 0]); }
+    const q = pipe(g, pts, .034, caneM); q.geometry.setAttribute('uv', new T.Float32BufferAttribute(Array.from(q.geometry.attributes.uv.array, (v, i) => i % 2 ? v : v * 2.2), 2)); const e = pts[pts.length - 1]; blob(g, M.red, ...e, .034); g.position.set(x, y, z); g.scale.setScalar(s); g.rotation.z = -k * .08; rig.add(g); };
+  cane(-.5, .62, .95, -1); cane(.62, .56, 1.05, 1);
+  [[-.86, .52, M.green], [-.72, .66, M.red], [.86, .42, M.gold], [.36, .92, M.green], [-.34, .96, M.gold]].forEach(([x, z, m], i) => { const q = add(rig, drop, m, x, gy(x, z) - .008, z); q.scale.setScalar(1 + (i % 2) * .25); });
+  { const g = new T.Group(); g.position.set(.46, gy(.46, .7) + .06, .72); g.rotation.y = -.4; rig.add(g); add(g, slab(.17, .15, .17, .012), std('#fbeecd', .6)); add(g, slab(.176, .156, .04, .012), M.green); add(g, slab(.04, .156, .176, .012), M.green); for (const k of [-1, 1]) { const q = add(g, new T.TorusGeometry(.03, .012, 8, 20), M.green, k * .032, .1, 0); q.rotation.z = k * .5; q.scale.y = .75; } }
+
+  // ---------- gingerbread man ----------
+  const man = new T.Group(), MX = -.03, MZ = .58; man.position.set(MX, gy(MX, MZ), MZ); rig.add(man);
+  { const caps = [[[0, .02], [0, .36], .2, .17], [[0, .0], [-.31, .14], .13, .1], [[0, .0], [.31, .14], .13, .1], [[0, -.1], [-.15, -.36], .15, .115], [[0, -.1], [.15, -.36], .15, .115], [[0, .37], [0, .39], .215, .215]];
+    const sd = (x, y) => { let d = 9; for (const [a, b, r0, r1] of caps) { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy)), q = Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t) - (r0 + (r1 - r0) * t), k = .05, h = Math.max(k - Math.abs(d - q), 0) / k; d = Math.min(d, q) - h * h * k / 4; } return d; };
+    const pts = []; for (let i = 0; i < 180; i++) { const a = i / 180 * 2 * PI, c = Math.cos(a), s = Math.sin(a); let r = .05; for (let n = 0; n < 60; n++) { const q = sd(c * r, .02 + s * r); if (q > -.0008) break; r -= q * .9; } pts.push(new T.Vector2(c * r, .02 + s * r)); }
+    const g = new T.Group(); g.position.y = .5; man.add(g);
+    const eg = new T.ExtrudeGeometry(new T.Shape(pts), { depth: .07, bevelSize: .022, bevelThickness: .035, bevelSegments: 6, bevelOffset: -.022 }); eg.translate(0, 0, -.035); add(g, eg, M.cookie);
+    const F = .078, arc = (x, y, r, a, b, n = 8) => Array.from({ length: n }, (_, i) => { const t = a + (b - a) * i / (n - 1); return [x + r * Math.cos(t), y + r * Math.sin(t), F]; });
+    for (const k of [-1, 1]) { blob(g, M.black, k * .075, .42, F, .026, .032, .016); blob(g, M.icing, k * .075 - .008, .432, F + .014, .008); blob(g, std('#e2776a', .8), k * .13, .355, F - .002, .032, .022, .006);
+      const wav = (x0, y0, x1, y1) => Array.from({ length: 9 }, (_, i) => { const t = i / 8, nx = -(y1 - y0), ny = x1 - x0, l = Math.hypot(nx, ny), w = (i % 2 ? 1 : -1) * .013; return [x0 + (x1 - x0) * t + nx / l * w, y0 + (y1 - y0) * t + ny / l * w, F]; });
+      pipe(g, wav(k * .27, .215, k * .32, .035), .012); pipe(g, wav(k * .035, -.35, k * .235, -.29), .012); }
+    pipe(g, arc(0, .385, .075, PI * 1.15, PI * 1.85), .0115);
+    blob(g, M.red, 0, .05, F, .032, .032, .022); blob(g, M.green, 0, -.055, F, .032, .032, .022);
+    const sc = std('#1d7a51', .95), ring = add(g, new T.TorusGeometry(.155, .042, 14, 48), sc, 0, .2, 0); ring.rotation.x = PI / 2; ring.scale.set(1.08, .72, 1); // scarf
+    for (const [x, r, l] of [[.075, .16, .2], [.12, .42, .15]]) { const q = add(g, slab(.075, l, .03, .015), sc, x + .01, .2 - l / 2, F + .03); q.rotation.z = r; for (const y of [-l * .3, -l * .12]) { const b = add(q, slab(.077, .018, .034, .005), M.icing, 0, y, 0); b.castShadow = false; } }
+    man.scale.setScalar(.8); }
+
+  // ---------- night sky inside, glass outside ----------
+  const inside = new T.Mesh(new T.SphereGeometry(R * .985, 64, 40), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){float t=smoothstep(-1.,1.2,p.y);vec3 c=mix(vec3(.30,.55,.66),vec3(.055,.20,.33),t);gl_FragColor=vec4(c,1.);}' })); rig.add(inside);
+  const glass = new T.Mesh(new T.SphereGeometry(R, 96, 64, 0, 2 * PI, 0, 2.33), new T.ShaderMaterial({ transparent: true, depthWrite: false, vertexShader: 'varying vec3 n,v;void main(){vec4 q=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}',
+    fragmentShader: `varying vec3 n,v; float pane(vec3 r,vec3 d,vec2 s){vec3 u=normalize(cross(d,vec3(0.,1.,0.))),w=cross(u,d);float k=dot(r,d);if(k<=0.)return 0.;vec2 q=vec2(dot(r,u),dot(r,w))/k;vec2 e=smoothstep(s,s-.05,abs(q));float bar=smoothstep(.02,.045,abs(q.x))*smoothstep(.02,.045,abs(q.y));return e.x*e.y*bar;}
+      void main(){vec3 N=normalize(n),V=normalize(v),r=reflect(-V,N);float f=pow(1.-max(dot(N,V),0.),3.2);float a=f*.62+.03;a+=pane(r,normalize(vec3(-.95,.85,.55)),vec2(.42,.42))*.72;a+=pane(r,normalize(vec3(1.,-.1,.25)),vec2(.16,.5))*.28;gl_FragColor=vec4(vec3(1.,.985,.96),clamp(a,0.,.92));}` })); glass.renderOrder = 5; rig.add(glass);
+
+  // ---------- base ----------
+  const lathe = (p, m) => add(rig, new T.LatheGeometry(p.map(q => new T.Vector2(...q)), 96), m), curve = (...p) => new T.CatmullRomCurve3(p.map(q => new T.Vector3(...q, 0))).getPoints(40).map(v => [v.x, v.y]);
+  lathe(curve([1.52, -1.86], [1.53, -1.76], [1.44, -1.62], [1.3, -1.45], [1.26, -1.25], [1.27, -1.1]), shiny('#125a3b'));
+  lathe(curve([1.18, -1.13], [1.27, -1.12], [1.32, -1.06], [1.28, -.99], [1.2, -.965], [1.1, -.96]), M.gold); lathe(curve([1.4, -1.93], [1.53, -1.92], [1.575, -1.87], [1.54, -1.82], [1.46, -1.81]), M.gold);
+  const tag = canvasTex(512, 160, () => {}), tagM = new T.Mesh(new T.CylinderGeometry(1.395, 1.52, .25, 48, 1, true, -.36, .72), new T.MeshStandardMaterial({ map: tag, roughness: .35, metalness: .55, envMapIntensity: 1.1 })); tagM.position.y = -1.555; rig.add(tagM);
+  const bot = canvasTex(1024, 1024, () => {}), botM = add(rig, new T.CircleGeometry(1.5, 96), std('#ffffff', .9, { map: bot }), 0, -1.915, 0); botM.rotation.x = PI / 2;
+  function letter() {
+    let c = tag.image.getContext('2d'); c.fillStyle = '#f1c566'; c.fillRect(0, 0, 512, 160); c.strokeStyle = '#7a4d12'; c.lineWidth = 5; c.strokeRect(12, 12, 488, 136); c.fillStyle = '#5a340a'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const fam = 'Grandstander,"PingFang SC","Microsoft YaHei",sans-serif', t = 'For ' + card.name; let z = 84; c.font = `800 ${z}px ${fam}`; z *= Math.min(1, 420 / c.measureText(t).width); c.font = `800 ${z}px ${fam}`; c.fillText(t, 256, 88); tag.needsUpdate = true;
+    c = bot.image.getContext('2d'); c.fillStyle = '#125a3b'; c.fillRect(0, 0, 1024, 1024); for (let i = 0; i < 7000; i++) { c.fillStyle = rnd() < .5 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.08)'; c.fillRect(rnd() * 1024, rnd() * 1024, 3, 3); }
+    c.fillStyle = '#fdf5e4'; c.beginPath(); c.arc(512, 512, 432, 0, 7); c.fill(); c.strokeStyle = '#c81e2b'; c.lineWidth = 7; c.setLineDash([20, 15]); c.beginPath(); c.arc(512, 512, 404, 0, 7); c.stroke(); c.setLineDash([]);
+    c.textAlign = 'center'; c.textBaseline = 'middle'; const n = card.note, H = 118; n.forEach((l, i) => { const y = 512 + (i - (n.length - 1) / 2) * H, wide = 2 * Math.sqrt(Math.max(1, 372 ** 2 - (Math.abs(y - 512) + 34) ** 2)), f = q => `400 ${q}px "Indie Flower","Ma Shan Zheng","Kaiti SC",KaiTi,cursive`; let q = /[一-鿿]/.test(l) ? 84 : i === n.length - 1 ? 80 : 88; c.font = f(q); q *= Math.min(1, wide / c.measureText(l).width); c.font = f(q); c.fillStyle = /[一-鿿]/.test(l) ? '#2b2a3a' : '#c81e2b'; c.fillText(l, 512, y); if (!/[一-鿿]/.test(l)) { c.lineJoin = 'round'; c.lineWidth = q * .062; c.strokeStyle = c.fillStyle; c.strokeText(l, 512, y); } });
+    bot.needsUpdate = true;
+  }
+
+  // shadow on the table
+  const shTex = canvasTex(256, 256, c => { const g = c.createRadialGradient(128, 128, 40, 128, 128, 126); g.addColorStop(0, 'rgba(90,4,16,.75)'); g.addColorStop(.62, 'rgba(90,4,16,.5)'); g.addColorStop(1, 'rgba(90,4,16,0)'); c.fillStyle = g; c.fillRect(0, 0, 256, 256); });
+  const shade = new T.Mesh(new T.PlaneGeometry(4.5, 3.9), new T.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, toneMapped: false })); shade.rotation.x = -PI / 2; shade.position.set(.42, .004, -.25); shade.renderOrder = -1; scene.add(shade);
+  const HOME = 1.935; // height of the glass centre when the globe stands on the table
+
+  // ---------- snow ----------
+  const N = 460, flakes = new T.InstancedMesh(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ color: '#fff', roughness: .7, emissive: '#8fa3b5', emissiveIntensity: .35 }), N), fp = new Float32Array(N * 3), fv = new Float32Array(N * 3), fr = new Float32Array(N), rest = new Uint8Array(N); flakes.frustumCulled = false; rig.add(flakes);
+  for (let i = 0; i < N; i++) { let x, y, z; do { x = rnd() * 2.8 - 1.4; y = rnd() * 2.2 - .8; z = rnd() * 2.8 - 1.4; } while (x * x + y * y + z * z > 1.9); fr[i] = .011 + rnd() * .015; rest[i] = i > 130 ? 1 : 0; fp.set([x, rest[i] ? gy(x, z) + .004 : y, z], i * 3); if (rest[i] && x * x + z * z > 1.4) { const k = 1.1 / Math.hypot(x, z); fp[i * 3] *= k; fp[i * 3 + 2] *= k; fp[i * 3 + 1] = gy(x * k, z * k); } }
+  const m4 = new T.Matrix4();
+
+  // ---------- sound ----------
+  let ac, hiss; const wake = () => { try { if (!ac) { ac = new (window.AudioContext || window.webkitAudioContext)(); const b = ac.createBuffer(1, ac.sampleRate, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = ac.createBufferSource(), f = ac.createBiquadFilter(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1400; hiss = ac.createGain(); hiss.gain.value = 0; s.connect(f).connect(hiss).connect(ac.destination); s.start(); } ac.resume(); } catch (e) {} };
+  const note = (f, wait = 0, v = .12) => { if (!ac) return; const t = ac.currentTime + wait; for (const [k, a, l] of [[1, 1, 1.6], [4.02, .22, .5]]) { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v * a, t + .005); g.gain.exponentialRampToValueAtTime(.0001, t + l); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + l + .1); } };
+  const tune = () => [[659, 0], [659, 1], [659, 2], [659, 4], [659, 5], [659, 6], [659, 8], [784, 9], [523, 10], [587, 11.5], [659, 12]].forEach(([f, b]) => note(f * 1.5, .3 + b * .19)); // Jingle Bells, 1857
+
+  // ---------- state ----------
+  let card, stage, energy, lastLit, turb = 0, swirl = 0, auto = 0, down = null, moved = 0, flip = 0, flipTo = 0, hintT = 0, axis = '', sx = 0, sy = 0, f0 = 0, knows = false;
+  const pos = new T.Vector3(0, HOME, 0), vel = new T.Vector3(), goal = new T.Vector3(0, HOME, 0), acc = new T.Vector3(), aL = new T.Vector3(), gL = new T.Vector3(), q0 = new T.Quaternion(), tmp = new T.Vector3(), tilt = [0, 0], tv = [0, 0], mw = [0, 0], mv = [0, 0]; let my = 0, mvy = 0, pre = 0;
+  { let was = ''; new MutationObserver(() => { const h = $('hi'); if (h.textContent === was) return; was = h.textContent; if (!calm && h.animate) h.animate([{ opacity: 0, filter: 'blur(8px)', transform: 'translateY(8px)' }, { opacity: 1, filter: 'blur(0)', transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.2,.8,.2,1)' }); }).observe($('hi'), { childList: true }); }
+  function reset() { stage = 'shake'; hintT = 0; knows = false; energy = 0; lastLit = 0; flipTo = 0; houses.forEach(h => h.on = 0); $('hi').textContent = 'A little town for ' + card.name; say('Grab the globe and shake it'); $('go').textContent = 'Shake it for me'; }
+  function load() { const k = location.hash.slice(1).toLowerCase(); card = Object.prototype.hasOwnProperty.call(CARDS, k) ? CARDS[k] : CARDS.you; letter(); reset(); }
+  function turn() { knows = true; goal.set(0, HOME, 0); if (stage === 'lit') { stage = 'note'; flipTo = 1; $('hi').textContent = 'Merry Christmas'; say('Swipe down to stand it back up'); $('gl').setAttribute('aria-label', 'The bottom of the globe. The note reads: ' + card.note.join(' ')); $('go').textContent = 'Put it back'; } else if (stage === 'note') { stage = 'lit'; flipTo = 0; $('hi').textContent = 'Everyone is home'; say('Keep shaking, or swipe up to read the note'); $('go').textContent = 'Turn it over'; } }
+  $('go').onclick = () => { wake(); if (stage === 'shake') { auto = calm ? .01 : 3.2; if (calm) energy = 99; } else turn(); };
+  addEventListener('hashchange', load);
+
+  const el = $('gl'), ray = new T.Raycaster(), plane = new T.Plane(new T.Vector3(0, 0, 1), 0);
+  const at = e => { ray.setFromCamera({ x: e.clientX / innerWidth * 2 - 1, y: 1 - e.clientY / innerHeight * 2 }, cam); return ray.ray.intersectPlane(plane, tmp) ? [tmp.x, tmp.y] : [0, 0]; };
+  el.addEventListener('pointerdown', e => { if (!e.isPrimary) return; wake(); try { el.setPointerCapture(e.pointerId); } catch (_) {} const p = at(e); down = [p[0] - pos.x, p[1] - pos.y]; moved = 0; auto = 0; hintT = 0; sx = e.clientX; sy = e.clientY; f0 = flip; axis = stage === 'shake' ? 'shake' : ''; });
+  el.addEventListener('pointermove', e => { if (!e.isPrimary) return; if (!down) return;
+    // Once the houses are lit, the first few pixels decide: up tips the globe, sideways still shakes it.
+    if (!axis) { const dx = e.clientX - sx, dy = e.clientY - sy; if (Math.hypot(dx, dy) < 8) return; axis = stage === 'note' || -dy > Math.abs(dx) ? 'tip' : 'shake'; }
+    if (axis === 'tip') { const was = flipTo; moved = 1; flipTo = clamp(f0 + (sy - e.clientY) / Math.min(innerHeight * .5, 380)); if ((was < .5) !== (flipTo < .5)) buzz(10); return; }
+    const p = at(e), x = clamp(p[0] - down[0], -.85, .85), y = clamp(p[1] - down[1], HOME, HOME + .75); moved += Math.hypot(x - goal.x, y - goal.y); goal.set(x, y, 0); });
+  const up = () => { if (!down) return; down = null; goal.set(0, HOME, 0); if (axis === 'tip') { const open = stage === 'note'; if (open ? flipTo < .7 : flipTo > .3) { turn(); note(open ? 523 : 784, 0, .08); } else flipTo = open ? 1 : 0; return; } if (moved < .06) { if (stage === 'note') turn(); else { mvy = 2.1; mv[0] += (Math.random() - .5) * 5; note(784, 0, .08); } } };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+
+  const fit = () => place(gl, cam, 3.85, 3.34, 1.72, .13), adapt = pace(gl, fit);
+  addEventListener('resize', fit);
+
+  // On your own site (not inside a frame) shaking the phone shakes the globe. iPhones ask for permission on the first tap.
+  if (window === window.top && 'DeviceMotionEvent' in window) {
+    let g = null; const feel = e => { const a = e.accelerationIncludingGravity; if (!a || a.x === null || stage === 'note' || down) return; g = g || { x: a.x, y: a.y }; const x = a.x - g.x, y = a.y - g.y; g.x += x * .1; g.y += y * .1; if (Math.hypot(x, y) > 3) { auto = 0; goal.set(clamp(-x * .06, -.8, .8), HOME + clamp(Math.abs(y) * .04, 0, .5), 0); feel.t = performance.now(); } else if (feel.t && performance.now() - feel.t > 90) { goal.set(0, HOME, 0); feel.t = 0; } };
+    const ask = DeviceMotionEvent.requestPermission; if (ask) addEventListener('click', () => ask.call(DeviceMotionEvent).then(r => r === 'granted' && addEventListener('devicemotion', feel)).catch(() => {}), { once: true }); else addEventListener('devicemotion', feel);
+  }
+
+  function step(dt) {
+    const t = (step.t = (step.t || 0) + dt);
+    for (const d of drift) d(dt, t);
+    if (auto > 0) { auto -= dt; goal.set(auto > 0 ? .75 * Math.sin(t * 13) : 0, HOME + (auto > 0 ? .3 + .15 * Math.sin(t * 9) : 0), 0); }
+    // globe on a spring
+    pre = vel.x; const pvy = vel.y; vel.x += ((goal.x - pos.x) * 190 - vel.x * 17) * dt; vel.y += ((goal.y - pos.y) * 190 - vel.y * 17) * dt; pos.addScaledVector(vel, dt); if (pos.y < HOME) { pos.y = HOME; vel.y = Math.max(0, vel.y); }
+    acc.set((vel.x - pre) / dt, (vel.y - pvy) / dt, 0); const A = Math.min(acc.length(), 90);
+    for (const [i, to] of [[0, -vel.x * .045], [1, clamp((pos.y - HOME) * .12, 0, .1)]]) { tv[i] += ((to - tilt[i]) * 120 - tv[i] * 13) * dt; tilt[i] += tv[i] * dt; }
+    // until they have turned it once, the globe leans back now and then to show there is something underneath
+    if (stage === 'lit' && !knows && !down && !calm) hintT = (hintT + dt) % 6; else hintT = 0;
+    const aim = hintT > 2 && hintT < 2.7 ? .42 : flipTo; flip += (aim - flip) * (1 - Math.exp(-dt * (down && axis === 'tip' ? 16 : 4.5)));
+    const lift = Math.sin(clamp(flip) * PI) * .35, f = flip * flip * (3 - 2 * flip); rig.position.set(pos.x, pos.y + lift - f * .12, f * .2); rig.rotation.set(-f * 1.5 + tilt[1], 0, tilt[0]);
+    q0.copy(rig.quaternion).invert(); gL.set(0, -1, 0).applyQuaternion(q0); aL.copy(acc).clampLength(0, 60).applyQuaternion(q0);
+    turb = Math.min(1.5, turb + A * dt * .075) * Math.exp(-dt * .55); swirl += (-vel.x * .5 - swirl * .5) * dt; if (hiss) hiss.gain.setTargetAtTime(Math.min(.05, A * .0009), ac.currentTime, .05);
+    // windows come on, one house at a time
+    if (stage === 'shake') { if (A > 7) energy += A * dt; lastLit += dt; const n = houses.filter(h => h.on).length;
+      if (n < houses.length && energy > 9 + n * 11 && lastLit > .45) { const h = houses[[0, 2, 1][n]]; h.on = .01; lastLit = 0; buzz(15); note([523, 659, 784][n]); say(['One house is awake. Keep going', 'Two houses. One more', 'All three are awake'][n]); }
+      if (n === houses.length && lastLit > .8) { stage = 'lit'; $('hi').textContent = 'Everyone is home'; say('Swipe up to tip it over and read the note'); $('go').textContent = 'Turn it over'; tune(); } }
+    let sum = 0; for (const h of houses) { if (h.on) h.on = Math.min(1, h.on + dt * 2.6); h.v = (h.v || 0) + ((h.on ? 1 : 0) - (h.v || 0)) * Math.min(1, dt * 9); sum += h.v; h.lit.color.setRGB(.07 + h.v * 1.25, .024 + h.v * .5, .01 + h.v * .03); } glow.intensity = sum * .3 * (1 + .04 * Math.sin(t * 9));
+    // gingerbread man: loose on his feet
+    for (const i of [0, 1]) { const push = i ? aL.y * .06 : aL.x * .55; mv[i] += (-mw[i] * 95 - mv[i] * 4.2 + push) * dt; mw[i] = clamp(mw[i] + mv[i] * dt, -.5, .5); }
+    if (A > 28 && my === 0) mvy = Math.max(mvy, .9); mvy -= 7.5 * dt; my += mvy * dt; if (my <= 0) { my = 0; mvy = mvy < -.6 ? -mvy * .3 : 0; } my = Math.min(my, .42);
+    man.position.y = gy(MX, MZ) + my; man.rotation.set(mw[1] * .5, .06 * Math.sin(t * .8), mw[0]);
+    // snow
+    for (let i = 0; i < N; i++) { const j = i * 3; let x = fp[j], y = fp[j + 1], z = fp[j + 2];
+      if (rest[i]) { if (gL.y > -.6 || turb > .12 && Math.random() < turb * dt * 5) { rest[i] = 0; fv[j] = (Math.random() - .5) * 1.4; fv[j + 1] = .5 + Math.random() * 2.2 * Math.min(1, turb + .1); fv[j + 2] = (Math.random() - .5) * 1.4; } }
+      if (!rest[i]) { const s = i * .37, k = turb * 1.5, slow = .6 + fr[i] * 26; // drag towards a turbulent flow, plus gravity
+        const tx = gL.x * .3 * slow + swirl * z + k * Math.sin(y * 3.1 + t * 1.7 + s), ty = gL.y * .3 * slow + k * Math.sin(x * 2.7 - t * 1.3 + s * 1.3), tz = gL.z * .3 * slow - swirl * x + k * Math.cos(x * 2.3 + y * 1.9 + t * 1.1 + s), e = Math.min(1, dt * 3.2);
+        fv[j] += (tx - fv[j]) * e - aL.x * dt * .1; fv[j + 1] += (ty - fv[j + 1]) * e - aL.y * dt * .1; fv[j + 2] += (tz - fv[j + 2]) * e;
+        x += fv[j] * dt; y += fv[j + 1] * dt; z += fv[j + 2] * dt; const r = Math.hypot(x, y, z), W = 1.43; if (r > W) { const b = W / r, nx = x / r, ny = y / r, nz = z / r, vn = fv[j] * nx + fv[j + 1] * ny + fv[j + 2] * nz; x *= b; y *= b; z *= b; if (vn > 0) { fv[j] -= vn * nx * 1.2; fv[j + 1] -= vn * ny * 1.2; fv[j + 2] -= vn * nz * 1.2; } }
+        const g = gy(x, z); if (y < g + .004) { y = g + .004; fv[j + 1] = Math.abs(fv[j + 1]) * .2; if (turb < .5 && gL.y < -.6) rest[i] = 1; }
+        fp[j] = x; fp[j + 1] = y; fp[j + 2] = z; }
+      m4.makeScale(fr[i], fr[i], fr[i]).setPosition(x, y, z); flakes.setMatrixAt(i, m4); }
+    flakes.instanceMatrix.needsUpdate = true;
+    const hgt = rig.position.y - HOME; shade.position.x = .42 + pos.x + hgt * .4; shade.material.opacity = clamp(1 - hgt * .55, .3, 1); shade.scale.setScalar(1 + hgt * .12); sun.position.set(rig.position.x - 3.4, rig.position.y + 6, rig.position.z + 5.4); sun.target.position.copy(rig.position);
+  }
+  let last = performance.now();
+  function frame(now) { requestAnimationFrame(frame); adapt(now - last); let d = Math.min(.05, (now - last) / 1000); last = now; for (; d > 1e-4; d -= 1 / 90) step(Math.min(d, 1 / 90)); gl.render(scene, cam); }
+  window.globe = { step, state: () => ({ stage, energy, turb }), render: () => gl.render(scene, cam) };
+  load(); fit(); step(.01); requestAnimationFrame(frame);
+}
+const fonts = Promise.race([Promise.all(['800 40px Grandstander', '400 80px "Indie Flower"', '500 17px Figtree'].map(f => document.fonts.load(f)).concat(document.fonts.load('400 80px "Ma Shan Zheng"', Object.values(CARDS).flatMap(c => c.note).join('')))), new Promise(r => setTimeout(r, 2000))]).catch(() => {});
+if (!window.THREE) say('The 3D library did not load. Check your connection and reload.');
+else fonts.then(() => { try { boot(); } catch (e) { console.error(e); say('This card needs WebGL. Try opening it in Chrome or Safari.'); } });
+}
+</script>
+</body>
+</html>
